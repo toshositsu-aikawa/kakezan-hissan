@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>かけ算の筆算れんしゅう</title>
-<meta name="claude:search" content="小学生がかけ算の筆算を1ステップずつ練習する学習アプリ。黄色のマスが今計算する数、緑のマスが答えを書く場所を示し、テンキーで数字を入れると次へ進む。くり上がり用の小さな補助マス、2けた×1けたから3けた×3けたまでの出題、ヒント表示、今やることの読み上げ、できたときの花丸と紙吹雪がある。方眼ノート風のタブレット向け画面。">
+<meta name="claude:search" content="小学生がかけ算の筆算を1ステップずつ練習する学習アプリ。黄色のマスが今計算する数、緑のマスが答えを書く場所を示し、テンキーで数字を入れると次へ進む。くり上がり用の小さな補助マス、2けた×1けたから3けた×3けたまでの出題、答えの表示、つまずいたときのヒント（かけ算は九九表、たし算はりんごの絵）、今やることの読み上げ、できたときの花丸と紙吹雪がある。方眼ノート風のタブレット向け画面。">
 <meta name="color-scheme" content="light">
 <style>
 :root{
@@ -65,7 +65,32 @@ button{ font-family:inherit; touch-action:manipulation; cursor:pointer; }
 .mini:active{ transform:scale(.96); }
 .legend{ font-size:12px; color:var(--sub); display:flex; gap:10px; }
 .legend i{ display:inline-block; width:14px; height:14px; border-radius:3px; vertical-align:-2px; margin-right:3px; border:1px solid #9e9e9e; }
+.exprRow{ display:flex; flex-wrap:wrap; align-items:center; gap:4px 14px; }
 .expr{ font-size:24px; font-weight:bold; margin:2px 0; letter-spacing:.03em; }
+/* りんごの絵（たし算のヒント） */
+.art{ display:flex; align-items:flex-start; gap:6px; background:#fffde7; border:2px solid #ffe082; border-radius:12px; padding:4px 10px; }
+.art[hidden]{ display:none; }
+.art .grpA{ display:flex; flex-direction:column; align-items:center; }
+.art .frame{ display:grid; grid-template-columns:repeat(5,22px); grid-auto-rows:22px; gap:2px; padding:3px; border:2px solid #bcaaa4; border-radius:8px; background:#fff; }
+.art .frame > *{ width:22px; height:22px; }
+.art .empty{ border:2px dotted #d7ccc8; border-radius:50%; box-sizing:border-box; }
+.art .cnt{ font-size:15px; font-weight:bold; margin-top:1px; }
+.art .op{ font-size:22px; font-weight:bold; color:#37474f; align-self:center; margin-top:-14px; }
+.art .q{ font-size:20px; font-weight:bold; color:#6d4c41; align-self:center; margin-top:-14px; white-space:nowrap; }
+.feedback.tip{ color:#1565c0; }
+/* 九九表 */
+.kuku{ max-width:560px; padding:14px 14px 16px; }
+.kuku h2{ font-size:22px; margin:0 0 4px; }
+.kuku .sub{ font-size:15px; color:#37474f; margin-bottom:8px; }
+.kuku table{ border-collapse:collapse; margin:0 auto; font-variant-numeric:tabular-nums; }
+.kuku td,.kuku th{ width:clamp(30px, 8.6vmin, 50px); height:clamp(28px, 6.4vmin, 44px); border:1px solid #cfd8dc; font-size:clamp(15px, 3.6vmin, 21px); text-align:center; padding:0; }
+.kuku th{ background:#eceff1; color:#37474f; }
+.kuku th.corner{ background:#fff; color:#90a4ae; font-size:15px; }
+.kuku .row-on td,.kuku .row-on th{ background:#fff9c4; }
+.kuku td.col-on,.kuku th.col-on{ background:#fff9c4; }
+.kuku th.key-on{ background:#FFF59D; color:#e65100; font-size:clamp(18px, 4.2vmin, 25px); }
+.kuku td.hit{ background:var(--green) !important; outline:3px solid var(--greenLine); outline-offset:-3px; font-weight:bold; font-size:clamp(18px, 4.4vmin, 26px); color:#1b5e20; }
+.kuku .legendK{ font-size:13px; color:var(--sub); margin-top:6px; }
 .expr .lbl{ font-size:15px; color:var(--sub); margin-right:6px; }
 .say{ font-size:17px; line-height:1.45; }
 .say .tag{ background:#fff3e0; color:#e65100; border-radius:6px; padding:0 6px; margin-right:4px; font-size:14px; font-weight:bold; }
@@ -172,6 +197,8 @@ button{ font-family:inherit; touch-action:manipulation; cursor:pointer; }
 }
 .tool:active{ transform:scale(.96); }
 .tool.on{ background:#fff8e1; border-color:#ffb300; color:#e65100; }
+.tool.help{ background:#fffde7; border-color:#fbc02d; color:#f57f17; }
+.tool:disabled{ opacity:.4; }
 .progress{ margin-left:auto; font-size:15px; color:var(--sub); font-weight:bold; }
 
 /* ---- テンキー ---- */
@@ -194,6 +221,8 @@ button{ font-family:inherit; touch-action:manipulation; cursor:pointer; }
   .top h1{ font-size:17px; }
   .chip{ padding:6px 10px; font-size:14px; }
   .expr{ font-size:20px; }
+  .art .frame{ grid-template-columns:repeat(5,18px); grid-auto-rows:18px; }
+  .art .frame > *{ width:18px; height:18px; }
   .say{ font-size:15px; }
 }
 
@@ -250,7 +279,10 @@ button{ font-family:inherit; touch-action:manipulation; cursor:pointer; }
       </div>
       <div class="legend"><span><i style="background:#FFF59D"></i>計算する数</span><span><i style="background:#A5D6A7"></i>ここに書く</span></div>
     </div>
-    <div class="expr" id="expr"></div>
+    <div class="exprRow">
+      <div class="expr" id="expr"></div>
+      <div class="art" id="art" hidden></div>
+    </div>
     <div class="feedback" id="feedback"></div>
     <div class="say" id="say"></div>
   </section>
@@ -261,7 +293,8 @@ button{ font-family:inherit; touch-action:manipulation; cursor:pointer; }
       <div class="tools">
         <button class="tool" id="btnUndo">↩ 1つもどる</button>
         <button class="tool" id="btnClear">🔄 クリア</button>
-        <button class="tool" id="btnHint" aria-pressed="false">💡 計算のヒント：OFF</button>
+        <button class="tool help" id="btnHelp">💡 ヒント</button>
+        <button class="tool" id="btnHint" aria-pressed="false">👀 答えを見る：OFF</button>
         <div class="progress" id="progress"></div>
       </div>
       <div class="keypad" id="keypad"></div>
@@ -285,6 +318,27 @@ button{ font-family:inherit; touch-action:manipulation; cursor:pointer; }
     </div>
   </div>
 </div>
+
+<!-- 九九表（かけ算のヒント） -->
+<div class="overlay" id="kukuOverlay">
+  <div class="card kuku" role="dialog" aria-labelledby="kukuTitle">
+    <h2 id="kukuTitle"></h2>
+    <div class="sub" id="kukuSub"></div>
+    <table id="kukuTable"></table>
+    <div class="legendK">たて：かけられる数（〇のだん）／よこ：かける数</div>
+    <div class="btns"><button class="big" id="btnKukuClose">わかった！</button></div>
+  </div>
+</div>
+
+<!-- りんごの絵 -->
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="apl" viewBox="0 0 20 20">
+    <path d="M10 5.2 C10.4 3.4 11.3 2.2 12.6 1.4" stroke="#6d4c41" stroke-width="1.6" fill="none" stroke-linecap="round"/>
+    <path d="M10.8 4.6 C12.6 2.6 15.4 2.6 16.6 3.4 C15.2 5.4 12.8 5.8 10.8 4.6 Z" fill="#558b2f"/>
+    <path d="M10 6.2 C7.2 4.4 2.6 5.2 2.4 10.2 C2.2 14.8 5.4 18.8 8.2 18.6 C9 18.5 9.4 18.1 10 18.1 C10.6 18.1 11 18.5 11.8 18.6 C14.6 18.8 17.8 14.8 17.6 10.2 C17.4 5.2 12.8 4.4 10 6.2 Z" fill="currentColor"/>
+    <ellipse cx="6.4" cy="9.6" rx="1.4" ry="2.4" fill="#fff" opacity=".55" transform="rotate(20 6.4 9.6)"/>
+  </symbol>
+</svg>
 
 <!-- よくできました -->
 <div class="overlay celebrate" id="doneOverlay">
@@ -360,7 +414,7 @@ function buildPlan(A, B) {
       prow.cells[j] = zid; pd[j] = zid;
       addStep({
         target: zid, value: 0, focus: [bj].concat(Object.keys(top.cells).map(function (k) { return top.cells[k]; })),
-        phase: phase,
+        phase: phase, hint: { k: 'zero' },
         expr: A + ' × 0 ＝ 0', exprQ: A + ' × 0 ＝ ？',
         say: shiftNote + '0をかけると答えは0。この段は「0」を1つ書けばOK！',
         sayQ: shiftNote + A + ' × 0 の答えを考えて、緑のマスに書こう。'
@@ -377,7 +431,7 @@ function buildPlan(A, B) {
             var cId = mk('slot', t, j + 1, { part: j, helper: true });
             put(j + 1, cId, 1);
             addStep({
-              target: cId, value: t, focus: focus, phase: phase,
+              target: cId, value: t, focus: focus, phase: phase, hint: { k: 'mul', x: a[i], y: b[j] },
               expr: e + ' ＝ ' + p, exprQ: e + ' ＝ ？',
               say: shiftNote + e + ' ＝ ' + p + '。くり上がりの「' + t + '」を、' + (j === 0 ? '線の下の' : 'すぐ上の') + '小さいマスに書こう。',
               sayQ: shiftNote + e + ' を計算しよう。答えの十のくらいの数（くり上がり）を、緑の小さいマスに書こう。'
@@ -385,7 +439,7 @@ function buildPlan(A, B) {
             var oId = mk('slot', o, j, { part: j });
             prow.cells[j] = oId; pd[j] = oId;
             addStep({
-              target: oId, value: o, focus: focus, phase: phase,
+              target: oId, value: o, focus: focus, phase: phase, hint: { k: 'mul', x: a[i], y: b[j] },
               expr: e + ' ＝ ' + p, exprQ: e + ' ＝ ？',
               say: 'つぎに、' + p + ' の一のくらい「' + o + '」を緑のマスに書こう。',
               sayQ: 'つぎに、' + e + ' の答えの一のくらいの数を、緑のマスに書こう。'
@@ -394,7 +448,7 @@ function buildPlan(A, B) {
             var oId2 = mk('slot', o, j, { part: j });
             prow.cells[j] = oId2; pd[j] = oId2;
             addStep({
-              target: oId2, value: o, focus: focus, phase: phase,
+              target: oId2, value: o, focus: focus, phase: phase, hint: { k: 'mul', x: a[i], y: b[j] },
               expr: e + ' ＝ ' + p, exprQ: e + ' ＝ ？',
               say: shiftNote + e + ' ＝ ' + p + '。くり上がりはないよ。「' + p + '」を緑のマスに書こう。',
               sayQ: shiftNote + e + ' を計算して、緑のマスに書こう。'
@@ -407,13 +461,13 @@ function buildPlan(A, B) {
             var uId = mk('slot', o, col, { part: j, helper: true });
             put(col + 1, tId, 1); put(col, uId, 0);
             addStep({
-              target: tId, value: t, focus: focus, phase: phase,
+              target: tId, value: t, focus: focus, phase: phase, hint: { k: 'mul', x: a[i], y: b[j] },
               expr: e + ' ＝ ' + p, exprQ: e + ' ＝ ？',
               say: e + ' ＝ ' + p + '。まず十のくらいの「' + t + '」を緑の小さいマスに書こう。',
               sayQ: e + ' を計算しよう。まず答えの十のくらいの数を、緑の小さいマスに書こう。'
             });
             addStep({
-              target: uId, value: o, focus: focus, phase: phase,
+              target: uId, value: o, focus: focus, phase: phase, hint: { k: 'mul', x: a[i], y: b[j] },
               expr: e + ' ＝ ' + p, exprQ: e + ' ＝ ？',
               say: 'つぎに一のくらいの「' + o + '」を、右の列の緑の小さいマスに書こう。',
               sayQ: 'つぎに、' + e + ' の答えの一のくらいの数を、緑の小さいマスに書こう。'
@@ -422,7 +476,7 @@ function buildPlan(A, B) {
             var sId = mk('slot', p, col, { part: j, helper: true });
             put(col, sId, 0);
             addStep({
-              target: sId, value: p, focus: focus, phase: phase,
+              target: sId, value: p, focus: focus, phase: phase, hint: { k: 'mul', x: a[i], y: b[j] },
               expr: e + ' ＝ ' + p, exprQ: e + ' ＝ ？',
               say: e + ' ＝ ' + p + '。「' + p + '」を小さいマスに書こう。',
               sayQ: e + ' を計算して、緑の小さいマスに書こう。'
@@ -478,7 +532,7 @@ function buildPlan(A, B) {
       var cid2 = mk('slot', Math.floor(s / 10), k + 1, { part: part, helper: true });
       carryFn(k + 1, cid2);
       addStep({
-        target: cid2, value: Math.floor(s / 10), focus: vals, phase: phase,
+        target: cid2, value: Math.floor(s / 10), focus: vals, phase: phase, hint: single ? { k: 'down' } : { k: 'add', nums: nums },
         expr: e + ' ＝ ' + s, exprQ: e + ' ＝ ？',
         say: e + ' ＝ ' + s + '。10より大きくなったので、くり上がりの「' + Math.floor(s / 10) + '」を左の列の緑の小さいマスに書こう。',
         sayQ: '黄色の数をたそう。10より大きくなったら、くり上がりの数を緑の小さいマスに書こう。'
@@ -486,7 +540,7 @@ function buildPlan(A, B) {
       var oid = mk('slot', s % 10, k, { part: part });
       placeFn(oid, k);
       addStep({
-        target: oid, value: s % 10, focus: vals, phase: phase,
+        target: oid, value: s % 10, focus: vals, phase: phase, hint: single ? { k: 'down' } : { k: 'add', nums: nums },
         expr: e + ' ＝ ' + s, exprQ: e + ' ＝ ？',
         say: 'つぎに、' + s + ' の一のくらい「' + (s % 10) + '」を緑のマスに書こう。',
         sayQ: 'つぎに、たした答えの一のくらいの数を緑のマスに書こう。'
@@ -496,14 +550,14 @@ function buildPlan(A, B) {
       placeFn(id2, k);
       if (single) {
         addStep({
-          target: id2, value: s, focus: vals, phase: phase,
+          target: id2, value: s, focus: vals, phase: phase, hint: single ? { k: 'down' } : { k: 'add', nums: nums },
           expr: s + ' をそのまま下ろす', exprQ: '黄色の数をそのまま下ろす',
           say: '黄色の「' + s + '」をそのまま緑のマスに下ろそう。',
           sayQ: '黄色の数をそのまま緑のマスに下ろそう。'
         });
       } else {
         addStep({
-          target: id2, value: s, focus: vals, phase: phase,
+          target: id2, value: s, focus: vals, phase: phase, hint: single ? { k: 'down' } : { k: 'add', nums: nums },
           expr: e + ' ＝ ' + s, exprQ: e + ' ＝ ？',
           say: e + ' ＝ ' + s + '。「' + s + '」を緑のマスに書こう。',
           sayQ: '黄色の数をたして、緑のマスに書こう。'
@@ -534,7 +588,7 @@ function buildPlan(A, B) {
 if (typeof document !== 'undefined') (function () {
   var MODES = [[2, 1], [3, 1], [2, 2], [3, 2], [3, 3]];
   var $ = function (id) { return document.getElementById(id); };
-  var S = { A: 36, B: 4, n: 2, m: 1, plan: null, idx: 0, hint: false, wrong: 0 };
+  var S = { A: 36, B: 4, n: 2, m: 1, plan: null, idx: 0, hint: false, wrong: 0, helpKey: '' };
   var boxEls = {};
 
   // モードボタン
@@ -572,7 +626,8 @@ if (typeof document !== 'undefined') (function () {
     S.A = A; S.B = B;
     S.n = String(A).length; S.m = String(B).length;
     S.plan = buildPlan(A, B);
-    S.idx = 0; S.wrong = 0;
+    S.idx = 0; S.wrong = 0; S.helpKey = '';
+    closeKuku();
     document.querySelectorAll('#modes .chip').forEach(function (bt) {
       bt.classList.toggle('active', +bt.dataset.n === S.n && +bt.dataset.m === S.m);
     });
@@ -662,7 +717,9 @@ if (typeof document !== 'undefined') (function () {
     if (popId && boxEls[popId]) boxEls[popId].classList.add('pop');
 
     // メッセージ
-    $('feedback').textContent = '';
+    $('feedback').textContent = ''; $('feedback').classList.remove('tip');
+    paintArt(st);
+    $('btnHelp').disabled = !st;
     if (!st) {
       $('phase').textContent = 'できた！';
       $('expr').innerHTML = '<span class="lbl">こたえ</span>' + P.A + ' × ' + P.B + ' ＝ ' + (P.A * P.B);
@@ -677,7 +734,7 @@ if (typeof document !== 'undefined') (function () {
     }
     var left = P.steps.length - S.idx;
     $('progress').textContent = left > 0 ? 'のこり ' + left + ' マス' : 'ぜんぶできた！';
-    $('btnHint').textContent = '💡 計算のヒント：' + (S.hint ? 'ON' : 'OFF');
+    $('btnHint').textContent = '👀 答えを見る：' + (S.hint ? 'ON' : 'OFF');
     $('btnHint').classList.toggle('on', S.hint);
     $('btnHint').setAttribute('aria-pressed', S.hint ? 'true' : 'false');
 
@@ -689,6 +746,7 @@ if (typeof document !== 'undefined') (function () {
 
   function input(d) {
     if ($('customOverlay').classList.contains('show') || $('doneOverlay').classList.contains('show')) return;
+    closeKuku();
     var P = S.plan, st = P.steps[S.idx];
     if (!st) return;
     if (d === st.value) {
@@ -718,6 +776,75 @@ if (typeof document !== 'undefined') (function () {
   $('btnUndo').onclick = undo;
   $('btnClear').onclick = clearAll;
   $('btnHint').onclick = function () { S.hint = !S.hint; update(); speakNow(); };
+
+  // ---- 💡 ヒント：かけ算は九九表、たし算はりんごの絵 ----
+  function hintKey(h) { return h ? h.k + ':' + (h.k === 'add' ? h.nums.join('+') : h.k === 'mul' ? h.x + 'x' + h.y : '') : ''; }
+  var APPLE = ['#e53935', '#43a047', '#fb8c00'];
+  function paintArt(st) {
+    var art = $('art');
+    var on = st && st.hint && st.hint.k === 'add' && S.helpKey === hintKey(st.hint);
+    if (!on) { art.hidden = true; art.innerHTML = ''; return; }
+    var html = '';
+    st.hint.nums.forEach(function (v, i) {
+      var col = APPLE[i % APPLE.length];
+      if (i > 0) html += '<span class="op">＋</span>';
+      html += '<div class="grpA"><div class="frame">';
+      for (var k = 0; k < 10; k++) {
+        html += k < v ? '<svg viewBox="0 0 20 20" style="color:' + col + '"><use href="#apl"/></svg>' : '<span class="empty"></span>';
+      }
+      html += '</div><div class="cnt" style="color:' + col + '">' + v + 'こ</div></div>';
+    });
+    html += '<span class="q">＝ ？こ</span>';
+    art.innerHTML = html;
+    art.hidden = false;
+    art.setAttribute('aria-label', 'りんご ' + st.hint.nums.join('こ と ') + 'こ');
+  }
+  function tip(text) {
+    $('feedback').textContent = text; $('feedback').classList.add('tip');
+    speak(text);
+  }
+  function showHelp() {
+    var st = S.plan.steps[S.idx];
+    if (!st || !st.hint) return;
+    var h = st.hint;
+    if (h.k === 'mul') {
+      if (h.x === 0 || h.y === 0) { tip('0にどんな数をかけても、どんな数に0をかけても、答えは0だよ。'); return; }
+      S.helpKey = hintKey(h);
+      openKuku(h.x, h.y);
+      speak(h.x + 'のだんの九九だよ。たての' + h.x + 'と、よこの' + h.y + 'が まじわるところを見てみよう。');
+    } else if (h.k === 'zero') {
+      tip('どんな数に0をかけても、答えは0だよ。');
+    } else if (h.k === 'add') {
+      var key = hintKey(h);
+      if (S.helpKey === key && !$('art').hidden) { S.helpKey = ''; update(); return; }
+      S.helpKey = key;
+      update();
+      speak('りんごが ' + h.nums.join('こと ') + 'こ。あわせて なんこかな。10こ入るわくを 先にいっぱいにすると、数えやすいよ。');
+    } else {
+      tip('黄色の数を、そのまま緑のマスに下ろして書けばいいよ。');
+    }
+  }
+  function openKuku(x, y) {
+    $('kukuTitle').textContent = x + 'のだんの九九';
+    $('kukuSub').textContent = x + ' × ' + y + ' の答えをさがそう';
+    var t = '<tr><th class="corner">×</th>';
+    for (var c = 1; c <= 9; c++) t += '<th class="' + (c === y ? 'key-on' : '') + '">' + c + '</th>';
+    t += '</tr>';
+    for (var r = 1; r <= 9; r++) {
+      t += '<tr class="' + (r === x ? 'row-on' : '') + '"><th class="' + (r === x ? 'key-on' : '') + '">' + r + '</th>';
+      for (var c2 = 1; c2 <= 9; c2++) {
+        var cls = (r === x && c2 === y) ? 'hit' : (c2 === y ? 'col-on' : '');
+        t += '<td class="' + cls + '">' + (r * c2) + '</td>';
+      }
+      t += '</tr>';
+    }
+    $('kukuTable').innerHTML = t;
+    $('kukuOverlay').classList.add('show');
+  }
+  function closeKuku() { $('kukuOverlay').classList.remove('show'); }
+  $('btnHelp').onclick = showHelp;
+  $('btnKukuClose').onclick = closeKuku;
+  $('kukuOverlay').addEventListener('click', function (e) { if (e.target === this) closeKuku(); });
 
   // ---- 読み上げ（ブラウザの音声合成） ----
   var synth = window.speechSynthesis;
@@ -809,6 +936,7 @@ if (typeof document !== 'undefined') (function () {
       if (e.key === 'Backspace') { e.preventDefault(); undo(); }
       return;
     }
+    if (e.key === 'Escape' && $('kukuOverlay').classList.contains('show')) { closeKuku(); return; }
     if (/^[0-9]$/.test(e.key)) { e.preventDefault(); input(Number(e.key)); }
     else if (e.key === 'Backspace') { e.preventDefault(); undo(); }
   });
