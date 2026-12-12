@@ -1,0 +1,894 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>かけ算の筆算れんしゅう</title>
+<meta name="claude:search" content="小学生がかけ算の筆算を1ステップずつ練習する学習アプリ。黄色のマスが今計算する数、緑のマスが答えを書く場所を示し、テンキーで数字を入れると次へ進む。くり上がり用の小さな補助マス、2けた×1けたから3けた×3けたまでの出題、ヒント表示、今やることの読み上げ、できたときの花丸と紙吹雪がある。方眼ノート風のタブレット向け画面。">
+<meta name="color-scheme" content="light">
+<style>
+:root{
+  --cs: 60px;
+  --yellow:#FFF59D;
+  --green:#A5D6A7;
+  --greenLine:#43a047;
+  --ink:#263238;
+  --sub:#546e7a;
+  --gridLine:#d3e3ef;
+  --accent:#1e88e5;
+  --helperBg:#f3f9ff;
+}
+*{ box-sizing:border-box; }
+html,body{ margin:0; height:100%; }
+body{
+  font-family:"BIZ UDPGothic","Hiragino Maru Gothic ProN","Hiragino Sans","Meiryo",system-ui,sans-serif;
+  color:var(--ink);
+  background-color:#f4f9fc;
+  background-image:linear-gradient(#e3eef6 1px,transparent 1px),linear-gradient(90deg,#e3eef6 1px,transparent 1px);
+  background-size:24px 24px;
+  -webkit-user-select:none; user-select:none;
+  -webkit-tap-highlight-color:transparent;
+  overflow:hidden;
+}
+button{ font-family:inherit; touch-action:manipulation; cursor:pointer; }
+.app{
+  display:flex; flex-direction:column; gap:8px;
+  height:100vh; height:100dvh;
+  max-width:1100px; margin:0 auto;
+  padding:calc(8px + env(safe-area-inset-top)) calc(10px + env(safe-area-inset-right)) calc(8px + env(safe-area-inset-bottom)) calc(10px + env(safe-area-inset-left));
+}
+
+/* ---- 上部：問題の設定 ---- */
+.top{ display:flex; flex-wrap:wrap; align-items:center; gap:6px 10px; }
+.top h1{ font-size:20px; margin:0 6px 0 0; white-space:nowrap; color:#1565c0; }
+.modes,.newq{ display:flex; flex-wrap:wrap; gap:6px; }
+.chip{
+  border:2px solid #90caf9; background:#fff; color:#1565c0;
+  border-radius:999px; padding:7px 13px; font-size:15px; font-weight:bold;
+}
+.chip.active{ background:#1e88e5; border-color:#1e88e5; color:#fff; }
+.chip.alt{ border-color:#ffb74d; color:#e65100; }
+.chip:active{ transform:scale(.96); }
+
+/* ---- メッセージ欄 ---- */
+.msg{
+  background:#fff; border:2px solid #bbdefb; border-radius:14px;
+  padding:6px 14px; min-height:84px;
+  box-shadow:0 2px 0 #bbdefb;
+}
+.msgHead{ display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap; }
+.phase{ font-size:14px; color:var(--sub); font-weight:bold; }
+.voice{ display:flex; gap:6px; }
+.voice[hidden]{ display:none; }
+.mini{ border:2px solid #b0bec5; background:#fff; color:#37474f; border-radius:10px; padding:4px 10px; font-size:14px; font-weight:bold; }
+.mini.on{ background:#e8f5e9; border-color:#66bb6a; color:#2e7d32; }
+.mini:active{ transform:scale(.96); }
+.legend{ font-size:12px; color:var(--sub); display:flex; gap:10px; }
+.legend i{ display:inline-block; width:14px; height:14px; border-radius:3px; vertical-align:-2px; margin-right:3px; border:1px solid #9e9e9e; }
+.expr{ font-size:24px; font-weight:bold; margin:2px 0; letter-spacing:.03em; }
+.expr .lbl{ font-size:15px; color:var(--sub); margin-right:6px; }
+.say{ font-size:17px; line-height:1.45; }
+.say .tag{ background:#fff3e0; color:#e65100; border-radius:6px; padding:0 6px; margin-right:4px; font-size:14px; font-weight:bold; }
+.feedback{ font-size:16px; font-weight:bold; color:#d84315; min-height:0; }
+.msg.oops{ animation:nudge .35s; }
+
+/* ---- 筆算ボード ---- */
+.boardWrap{
+  flex:1 1 auto; min-height:0; overflow:auto; display:flex;
+  background:#fff; border-radius:16px; border:2px solid #cfe0ee;
+  background-image:linear-gradient(#eef5fb 1px,transparent 1px),linear-gradient(90deg,#eef5fb 1px,transparent 1px);
+  background-size:20px 20px;
+  padding:8px;
+}
+.board{ margin:auto; display:flex; flex-direction:column; }
+.board .row{ display:flex; flex-wrap:nowrap; gap:0; margin:0; padding:0; }
+.cell{
+  width:var(--cs); height:var(--cs);
+  display:flex; align-items:center; justify-content:center;
+  flex:0 0 auto;
+}
+.box{
+  width:100%; height:100%;
+  display:flex; align-items:center; justify-content:center;
+  font-size:calc(var(--cs) * .62); font-weight:bold;
+  font-variant-numeric:tabular-nums;
+  border:1px solid var(--gridLine);
+  background:rgba(255,255,255,.85);
+  transition:background-color .2s, opacity .3s;
+  line-height:1;
+}
+.cell.op .box{ border-color:transparent; background:transparent; color:#455a64; font-size:calc(var(--cs) * .55); }
+.box.given{ color:#0d47a1; }
+.box.slot{ border:2px dashed #b0c4d4; }
+.box.slot.filled{ border:1px solid var(--gridLine); color:#263238; }
+.box.faint{ color:#cfd8dc; border-style:dotted; font-weight:normal; }
+
+/* 小さな補助マス（くり上がり・メモ） */
+.row.small .cell{ height:calc(var(--cs) * .68); position:relative; overflow:visible; }
+.grp{
+  position:absolute; left:50%; top:50%; transform:translate(-50%,-50%);
+  display:flex; align-items:center; white-space:nowrap; z-index:1;
+}
+.grp{ background:#e3f2fd; border-radius:calc(var(--cs) * .14); padding:calc(var(--cs) * .05); }
+.grp .plus{ width:calc(var(--cs) * .2); text-align:center; font-weight:bold; color:#37474f; font-size:calc(var(--cs) * .32); line-height:1; flex:none; }
+.row.small .grp .box{
+  width:calc(var(--cs) * .38); height:calc(var(--cs) * .5); flex:none;
+  font-size:calc(var(--cs) * .36); border-radius:6px;
+}
+.row.small .grp .box.faded{ opacity:.45; }
+.row.small .grp .box.slot{ border:2px solid #90caf9; background:#fff; }
+.row.small .grp.solo .box{ width:calc(var(--cs) * .5); }
+.row.small .grp .box.target{ border-width:3px !important; }
+.row.small .box{
+  width:calc(var(--cs) * .56); height:calc(var(--cs) * .56);
+  font-size:calc(var(--cs) * .38);
+  border:1px dotted #e1ebf2; background:transparent; border-radius:5px;
+}
+.row.small .box.slot{ border:2px dashed #90caf9; background:var(--helperBg); color:#1565c0; }
+.row.small .box.slot.filled{ border:1px solid #90caf9; }
+.box.faded{ opacity:.38; }
+.board .cell.op .box{ border-color:transparent !important; background:transparent !important; }
+
+/* 横線 */
+.row.line{ height:calc(var(--cs) * .2); align-items:center; }
+.row.line::before{ content:""; display:block; width:100%; border-top:3px solid #37474f; border-radius:2px; }
+
+.row.rt-answer .box.filled{ color:#c62828; }
+
+/* ハイライト */
+.box.focus{ background:var(--yellow) !important; border-color:#fbc02d !important; border-style:solid !important; opacity:1 !important; }
+.box.target{
+  background:var(--green) !important; border:3px solid var(--greenLine) !important;
+  box-shadow:0 0 0 3px rgba(67,160,71,.25);
+  animation:pulse 1.4s ease-in-out infinite;
+  opacity:1 !important;
+}
+.box.wrong{ animation:shake .42s !important; background:#ffcdd2 !important; border-color:#e57373 !important; }
+.box.pop{ animation:pop .28s ease-out; }
+
+@keyframes pulse{ 0%,100%{ box-shadow:0 0 0 3px rgba(67,160,71,.25);} 50%{ box-shadow:0 0 0 7px rgba(67,160,71,.12);} }
+@keyframes shake{ 0%,100%{transform:translateX(0);} 20%{transform:translateX(-6px);} 40%{transform:translateX(6px);} 60%{transform:translateX(-4px);} 80%{transform:translateX(4px);} }
+@keyframes nudge{ 0%,100%{transform:translateX(0);} 30%{transform:translateX(-3px);} 60%{transform:translateX(3px);} }
+@keyframes pop{ 0%{transform:scale(.6);} 70%{transform:scale(1.12);} 100%{transform:scale(1);} }
+
+/* ---- 作業エリア（ボード＋テンキー） ---- */
+.work{ flex:1 1 auto; min-height:0; display:flex; flex-direction:column; gap:8px; }
+.side{ display:flex; flex-direction:column; gap:8px; }
+@media (orientation:landscape) and (min-width:800px){
+  .work{ flex-direction:row; }
+  .side{ width:clamp(260px, 30vw, 340px); justify-content:flex-end; }
+  .side .tools{ flex-direction:column; align-items:stretch; }
+  .side .progress{ margin:0; text-align:center; order:-1; }
+  .side .keypad{ grid-template-columns:repeat(3,1fr); }
+  .side .key{ height:clamp(50px, 9.5vh, 76px); }
+  .side .key.k0{ grid-column:span 3; }
+}
+
+/* ---- 操作ボタン ---- */
+.tools{ display:flex; gap:8px; align-items:center; flex-wrap:wrap; }
+.tool{
+  border:2px solid #b0bec5; background:#fff; color:#37474f; border-radius:12px;
+  padding:8px 14px; font-size:16px; font-weight:bold;
+}
+.tool:active{ transform:scale(.96); }
+.tool.on{ background:#fff8e1; border-color:#ffb300; color:#e65100; }
+.progress{ margin-left:auto; font-size:15px; color:var(--sub); font-weight:bold; }
+
+/* ---- テンキー ---- */
+.keypad{ display:grid; grid-template-columns:repeat(10,1fr); gap:8px; }
+.key{
+  height:clamp(52px, 9vh, 78px);
+  font-size:clamp(26px, 4.5vh, 38px); font-weight:bold;
+  border:none; border-radius:14px;
+  background:#fff; color:#1565c0;
+  box-shadow:0 4px 0 #90caf9, 0 0 0 2px #bbdefb inset;
+}
+.key:active{ transform:translateY(3px); box-shadow:0 1px 0 #90caf9, 0 0 0 2px #bbdefb inset; background:#e3f2fd; }
+@media (max-width:620px){
+  .keypad{ grid-template-columns:repeat(5,1fr); }
+  .top{ flex-wrap:nowrap; overflow-x:auto; }
+  .modes,.newq{ flex-wrap:nowrap; }
+  .chip{ white-space:nowrap; flex:none; }
+  .legend{ display:none; }
+  .key{ height:clamp(44px, 7vh, 60px); }
+  .top h1{ font-size:17px; }
+  .chip{ padding:6px 10px; font-size:14px; }
+  .expr{ font-size:20px; }
+  .say{ font-size:15px; }
+}
+
+/* ---- モーダル ---- */
+.overlay{
+  position:fixed; inset:0; background:rgba(38,50,56,.45);
+  display:none; align-items:center; justify-content:center; z-index:20; padding:16px;
+}
+.overlay.show{ display:flex; }
+.card{
+  background:#fff; border-radius:20px; padding:20px 22px; max-width:440px; width:100%;
+  box-shadow:0 10px 30px rgba(0,0,0,.2); text-align:center;
+}
+.card h2{ margin:4px 0 10px; color:#1565c0; }
+.card label{ display:block; text-align:left; font-weight:bold; margin:10px 0 4px; color:#37474f; }
+.card input{
+  width:100%; font-size:28px; padding:8px 12px; border:2px solid #90caf9; border-radius:12px;
+  font-family:inherit; text-align:center; -webkit-user-select:text; user-select:text;
+}
+.card .note{ font-size:13px; color:var(--sub); margin-top:8px; }
+.card .err{ color:#d32f2f; font-weight:bold; min-height:1.4em; margin-top:8px; }
+.card .btns{ display:flex; gap:10px; justify-content:center; margin-top:12px; flex-wrap:wrap; }
+.big{
+  border:none; border-radius:14px; padding:12px 22px; font-size:18px; font-weight:bold;
+  background:#1e88e5; color:#fff; box-shadow:0 4px 0 #1565c0;
+}
+.big.gray{ background:#eceff1; color:#37474f; box-shadow:0 4px 0 #b0bec5; }
+.big:active{ transform:translateY(3px); box-shadow:none; }
+
+.celebrate .card{ animation:pop .4s ease-out; }
+.celebrate h2{ font-size:34px; color:#e53935; margin:0; }
+.celebrate .eq{ font-size:26px; font-weight:bold; margin:6px 0 4px; color:#37474f; }
+#hanamaru{ width:190px; height:190px; display:block; margin:0 auto; }
+#confetti{ position:fixed; inset:0; pointer-events:none; z-index:30; }
+</style>
+</head>
+<body>
+<div class="app">
+  <header class="top">
+    <h1>✏️ かけ算の筆算</h1>
+    <div class="modes" id="modes"></div>
+    <div class="newq">
+      <button class="chip alt" id="btnRandom">🎲 ランダム出題</button>
+      <button class="chip alt" id="btnCustom">✏️ じぶんで問題</button>
+    </div>
+  </header>
+
+  <section class="msg" id="msg" aria-live="polite">
+    <div class="msgHead">
+      <div class="phase" id="phase"></div>
+      <div class="voice" id="voiceBox">
+        <button class="mini" id="btnVoice" aria-pressed="true">🔊 読み上げ：ON</button>
+        <button class="mini" id="btnSay">🔁 もういちど聞く</button>
+      </div>
+      <div class="legend"><span><i style="background:#FFF59D"></i>計算する数</span><span><i style="background:#A5D6A7"></i>ここに書く</span></div>
+    </div>
+    <div class="expr" id="expr"></div>
+    <div class="feedback" id="feedback"></div>
+    <div class="say" id="say"></div>
+  </section>
+
+  <div class="work">
+    <main class="boardWrap" id="boardWrap"><div class="board" id="board"></div></main>
+    <div class="side">
+      <div class="tools">
+        <button class="tool" id="btnUndo">↩ 1つもどる</button>
+        <button class="tool" id="btnClear">🔄 クリア</button>
+        <button class="tool" id="btnHint" aria-pressed="false">💡 計算のヒント：OFF</button>
+        <div class="progress" id="progress"></div>
+      </div>
+      <div class="keypad" id="keypad"></div>
+    </div>
+  </div>
+</div>
+
+<!-- じぶんで問題 -->
+<div class="overlay" id="customOverlay">
+  <div class="card">
+    <h2>じぶんで問題をつくる</h2>
+    <label for="inA">かけられる数（2けた か 3けた）</label>
+    <input id="inA" type="text" inputmode="numeric" pattern="[0-9]*" maxlength="3" autocomplete="off">
+    <label for="inB">かける数（1けた〜3けた）</label>
+    <input id="inB" type="text" inputmode="numeric" pattern="[0-9]*" maxlength="3" autocomplete="off">
+    <div class="note">かける数のけた数は、かけられる数と同じか少なくしてね。</div>
+    <div class="err" id="customErr"></div>
+    <div class="btns">
+      <button class="big" id="btnStart">スタート</button>
+      <button class="big gray" id="btnCancel">やめる</button>
+    </div>
+  </div>
+</div>
+
+<!-- よくできました -->
+<div class="overlay celebrate" id="doneOverlay">
+  <div class="card">
+    <svg id="hanamaru" viewBox="0 0 200 200" aria-hidden="true">
+      <path id="hmFlower" fill="none" stroke="#e53935" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/>
+      <path id="hmSpiral" fill="none" stroke="#e53935" stroke-width="7" stroke-linecap="round"/>
+    </svg>
+    <h2>よくできました！</h2>
+    <div class="eq" id="doneEq"></div>
+    <div class="btns">
+      <button class="big" id="btnNext">つぎの問題へ ▶</button>
+      <button class="big gray" id="btnAgain">もういちど</button>
+      <button class="big gray" id="btnClose">とじる</button>
+    </div>
+  </div>
+</div>
+<canvas id="confetti"></canvas>
+
+<script>
+/* =========================================================
+   1. 筆算の手順（ステップ）を作る部分
+   ========================================================= */
+var PLACE = ['一のくらい', '十のくらい', '百のくらい'];
+
+function buildPlan(A, B) {
+  var a = String(A).split('').reverse().map(Number); // a[0] が一のくらい
+  var b = String(B).split('').reverse().map(Number);
+  var n = a.length, m = b.length;
+  var cells = {}, rows = [], steps = [], partials = [];
+  var cid = 0;
+
+  function mk(kind, value, col, extra) {
+    var id = 'c' + (cid++);
+    var c = { id: id, kind: kind, value: value, col: col };
+    if (extra) for (var k in extra) c[k] = extra[k];
+    cells[id] = c;
+    return id;
+  }
+  function addStep(s) {
+    cells[s.target].stepIdx = steps.length;
+    steps.push(s);
+  }
+
+  var top = { type: 'top', cells: {} };
+  a.forEach(function (d, i) { top.cells[i] = mk('given', d, i); });
+  var mul = { type: 'mul', op: '×', cells: {} };
+  b.forEach(function (d, j) { mul.cells[j] = mk('given', d, j); });
+  rows.push(top, mul, { type: 'line' });
+
+  for (var j = 0; j < m; j++) {
+    // 小さい補助マスは1行。同じ列に入る数は「6＋4」のように横にならべる
+    // ならび順：新しいかけ算の一のくらい → 前のかけ算からのくり上がり → たし算のくり上がり
+    var hr = { type: 'helper', part: j, groups: {} };
+    var prow = { type: m === 1 ? 'answer' : 'partial', part: j, cells: {} };
+    var pd = {};          // この段の答えのマス（col → id）
+    var start = steps.length;
+    var bj = mul.cells[j];
+    var phase = (m === 1)
+      ? 'かけ算：' + A + ' × ' + B
+      : (j + 1) + 'だんめ：' + A + ' × ' + b[j] + '（かける数の' + PLACE[j] + '）';
+    var shiftNote = j > 0 ? j + 'マス左にずらして書くよ。' : '';
+
+    // 空いたマス（ずらす場所）には薄い0を表示
+    for (var c = 0; c < j; c++) prow.cells[c] = mk('faint', 0, c, { part: j });
+
+    var put = function (col, id, rank) { putGroup(hr, col, id, rank); };
+    var helperCol = function (col) { return (hr.groups[col] || []).slice(); };
+
+    if (b[j] === 0 && m > 1) {
+      // 0 をかける段：0 を1つ書く
+      var zid = mk('slot', 0, j, { part: j });
+      prow.cells[j] = zid; pd[j] = zid;
+      addStep({
+        target: zid, value: 0, focus: [bj].concat(Object.keys(top.cells).map(function (k) { return top.cells[k]; })),
+        phase: phase,
+        expr: A + ' × 0 ＝ 0', exprQ: A + ' × 0 ＝ ？',
+        say: shiftNote + '0をかけると答えは0。この段は「0」を1つ書けばOK！',
+        sayQ: shiftNote + A + ' × 0 の答えを考えて、緑のマスに書こう。'
+      });
+    } else {
+      for (var i = 0; i < n; i++) {
+        var p = a[i] * b[j];
+        var ai = top.cells[i];
+        var focus = [ai, bj];
+        var e = a[i] + ' × ' + b[j];
+        var t = Math.floor(p / 10), o = p % 10;
+        if (i === 0) {
+          if (p >= 10) {
+            var cId = mk('slot', t, j + 1, { part: j, helper: true });
+            put(j + 1, cId, 1);
+            addStep({
+              target: cId, value: t, focus: focus, phase: phase,
+              expr: e + ' ＝ ' + p, exprQ: e + ' ＝ ？',
+              say: shiftNote + e + ' ＝ ' + p + '。くり上がりの「' + t + '」を、' + (j === 0 ? '線の下の' : 'すぐ上の') + '小さいマスに書こう。',
+              sayQ: shiftNote + e + ' を計算しよう。答えの十のくらいの数（くり上がり）を、緑の小さいマスに書こう。'
+            });
+            var oId = mk('slot', o, j, { part: j });
+            prow.cells[j] = oId; pd[j] = oId;
+            addStep({
+              target: oId, value: o, focus: focus, phase: phase,
+              expr: e + ' ＝ ' + p, exprQ: e + ' ＝ ？',
+              say: 'つぎに、' + p + ' の一のくらい「' + o + '」を緑のマスに書こう。',
+              sayQ: 'つぎに、' + e + ' の答えの一のくらいの数を、緑のマスに書こう。'
+            });
+          } else {
+            var oId2 = mk('slot', o, j, { part: j });
+            prow.cells[j] = oId2; pd[j] = oId2;
+            addStep({
+              target: oId2, value: o, focus: focus, phase: phase,
+              expr: e + ' ＝ ' + p, exprQ: e + ' ＝ ？',
+              say: shiftNote + e + ' ＝ ' + p + '。くり上がりはないよ。「' + p + '」を緑のマスに書こう。',
+              sayQ: shiftNote + e + ' を計算して、緑のマスに書こう。'
+            });
+          }
+        } else {
+          var col = i + j;
+          if (p >= 10) {
+            var tId = mk('slot', t, col + 1, { part: j, helper: true });
+            var uId = mk('slot', o, col, { part: j, helper: true });
+            put(col + 1, tId, 1); put(col, uId, 0);
+            addStep({
+              target: tId, value: t, focus: focus, phase: phase,
+              expr: e + ' ＝ ' + p, exprQ: e + ' ＝ ？',
+              say: e + ' ＝ ' + p + '。まず十のくらいの「' + t + '」を緑の小さいマスに書こう。',
+              sayQ: e + ' を計算しよう。まず答えの十のくらいの数を、緑の小さいマスに書こう。'
+            });
+            addStep({
+              target: uId, value: o, focus: focus, phase: phase,
+              expr: e + ' ＝ ' + p, exprQ: e + ' ＝ ？',
+              say: 'つぎに一のくらいの「' + o + '」を、右の列の緑の小さいマスに書こう。',
+              sayQ: 'つぎに、' + e + ' の答えの一のくらいの数を、緑の小さいマスに書こう。'
+            });
+          } else {
+            var sId = mk('slot', p, col, { part: j, helper: true });
+            put(col, sId, 0);
+            addStep({
+              target: sId, value: p, focus: focus, phase: phase,
+              expr: e + ' ＝ ' + p, exprQ: e + ' ＝ ？',
+              say: e + ' ＝ ' + p + '。「' + p + '」を小さいマスに書こう。',
+              sayQ: e + ' を計算して、緑の小さいマスに書こう。'
+            });
+          }
+        }
+      }
+      // 小さいマスの数をたて（列）にたして、この段の答えを出す
+      for (var k = j + 1; ; k++) {
+        var vals = helperCol(k);
+        if (!vals.length) break;
+        addSumSteps(vals, k, function (kk, id) { put(kk, id, 2); }, function (id, kk) {
+          prow.cells[kk] = id; pd[kk] = id;
+        }, j, phase, '答えのマス');
+      }
+    }
+    if (Object.keys(hr.groups).length) rows.push(hr);
+    rows.push(prow);
+    partials.push({ pd: pd, stepStart: start, stepEnd: steps.length });
+  }
+
+  // 部分積どうしのたし算
+  if (m > 1) {
+    rows.push({ type: 'line' });
+    var cr = { type: 'carry', groups: {} };
+    var ar = { type: 'answer', cells: {} };
+    var maxc = 0;
+    partials.forEach(function (pp) { Object.keys(pp.pd).forEach(function (kk) { maxc = Math.max(maxc, +kk); }); });
+    var fphase = 'さいご：' + m + 'つの段をたし算';
+    for (var kf = 0; ; kf++) {
+      var fv = [];
+      partials.forEach(function (pp) { if (pp.pd[kf] !== undefined) fv.push(pp.pd[kf]); });
+      if (cr.groups[kf]) fv = fv.concat(cr.groups[kf]);
+      if (!fv.length) { if (kf > maxc) break; else continue; }
+      addSumSteps(fv, kf, function (kk, id) { putGroup(cr, kk, id, 2); }, function (id, kk) { ar.cells[kk] = id; }, undefined, fphase, '答えのマス');
+    }
+    rows.push(cr, ar);
+  }
+
+  function putGroup(row, col, id, rank) {
+    cells[id].rank = rank;
+    var g = row.groups[col] || (row.groups[col] = []);
+    g.push(id);
+    g.sort(function (x, y) { return cells[x].rank - cells[y].rank; });
+  }
+
+  function addSumSteps(vals, k, carryFn, placeFn, part, phase, where) {
+    var nums = vals.map(function (id) { return cells[id].value; });
+    var s = nums.reduce(function (x, y) { return x + y; }, 0);
+    var single = vals.length === 1;
+    var e = single ? '' : nums.join(' ＋ ');
+    if (s >= 10) {
+      var cid2 = mk('slot', Math.floor(s / 10), k + 1, { part: part, helper: true });
+      carryFn(k + 1, cid2);
+      addStep({
+        target: cid2, value: Math.floor(s / 10), focus: vals, phase: phase,
+        expr: e + ' ＝ ' + s, exprQ: e + ' ＝ ？',
+        say: e + ' ＝ ' + s + '。10より大きくなったので、くり上がりの「' + Math.floor(s / 10) + '」を左の列の緑の小さいマスに書こう。',
+        sayQ: '黄色の数をたそう。10より大きくなったら、くり上がりの数を緑の小さいマスに書こう。'
+      });
+      var oid = mk('slot', s % 10, k, { part: part });
+      placeFn(oid, k);
+      addStep({
+        target: oid, value: s % 10, focus: vals, phase: phase,
+        expr: e + ' ＝ ' + s, exprQ: e + ' ＝ ？',
+        say: 'つぎに、' + s + ' の一のくらい「' + (s % 10) + '」を緑のマスに書こう。',
+        sayQ: 'つぎに、たした答えの一のくらいの数を緑のマスに書こう。'
+      });
+    } else {
+      var id2 = mk('slot', s, k, { part: part });
+      placeFn(id2, k);
+      if (single) {
+        addStep({
+          target: id2, value: s, focus: vals, phase: phase,
+          expr: s + ' をそのまま下ろす', exprQ: '黄色の数をそのまま下ろす',
+          say: '黄色の「' + s + '」をそのまま緑のマスに下ろそう。',
+          sayQ: '黄色の数をそのまま緑のマスに下ろそう。'
+        });
+      } else {
+        addStep({
+          target: id2, value: s, focus: vals, phase: phase,
+          expr: e + ' ＝ ' + s, exprQ: e + ' ＝ ？',
+          say: e + ' ＝ ' + s + '。「' + s + '」を緑のマスに書こう。',
+          sayQ: '黄色の数をたして、緑のマスに書こう。'
+        });
+      }
+    }
+  }
+
+  var width = 0, maxGroup = 0;
+  for (var id in cells) width = Math.max(width, cells[id].col + 1);
+  // 「□+□」「□+□+□」が入る列だけ、列の幅を広げる（どの行も同じ列幅なので、けたはそろったまま）
+  var colW = [];
+  for (var cc = 0; cc < width; cc++) colW[cc] = 1;
+  rows.forEach(function (r) {
+    if (!r.groups) return;
+    for (var g in r.groups) {
+      var len = r.groups[g].length;
+      maxGroup = Math.max(maxGroup, len);
+      colW[g] = Math.max(colW[g], len >= 3 ? 1.8 : len === 2 ? 1.22 : 1);
+    }
+  });
+  return { colW: colW, A: A, B: B, n: n, m: m, cells: cells, rows: rows, steps: steps, partials: partials, width: width, maxGroup: maxGroup };
+}
+
+/* =========================================================
+   2. 画面の動き
+   ========================================================= */
+if (typeof document !== 'undefined') (function () {
+  var MODES = [[2, 1], [3, 1], [2, 2], [3, 2], [3, 3]];
+  var $ = function (id) { return document.getElementById(id); };
+  var S = { A: 36, B: 4, n: 2, m: 1, plan: null, idx: 0, hint: false, wrong: 0 };
+  var boxEls = {};
+
+  // モードボタン
+  MODES.forEach(function (md) {
+    var bt = document.createElement('button');
+    bt.className = 'chip'; bt.textContent = md[0] + 'けた×' + md[1] + 'けた';
+    bt.dataset.n = md[0]; bt.dataset.m = md[1];
+    bt.onclick = function () { S.n = md[0]; S.m = md[1]; randomProblem(); };
+    $('modes').appendChild(bt);
+  });
+  // テンキー
+  [1, 2, 3, 4, 5, 6, 7, 8, 9, 0].forEach(function (d) {
+    var k = document.createElement('button');
+    k.className = 'key' + (d === 0 ? ' k0' : ''); k.textContent = d;
+    k.onclick = function () { input(d); };
+    $('keypad').appendChild(k);
+  });
+
+  function rnd(lo, hi) { return lo + Math.floor(Math.random() * (hi - lo + 1)); }
+  function randNum(d, zeroOK) {
+    var s = String(rnd(1, 9));
+    for (var i = 1; i < d; i++) s += (zeroOK && Math.random() < 0.15) ? '0' : String(rnd(1, 9));
+    return Number(s);
+  }
+  function randomProblem() {
+    var A, B, tries = 0;
+    do {
+      A = randNum(S.n, true);
+      B = S.m === 1 ? rnd(2, 9) : randNum(S.m, false);
+    } while (A === S.A && B === S.B && tries++ < 10);
+    start(A, B);
+  }
+
+  function start(A, B, quiet) {
+    S.A = A; S.B = B;
+    S.n = String(A).length; S.m = String(B).length;
+    S.plan = buildPlan(A, B);
+    S.idx = 0; S.wrong = 0;
+    document.querySelectorAll('#modes .chip').forEach(function (bt) {
+      bt.classList.toggle('active', +bt.dataset.n === S.n && +bt.dataset.m === S.m);
+    });
+    hideDone();
+    renderBoard();
+    fit();
+    update();
+    if (!quiet) speakNow();
+  }
+
+  function renderBoard() {
+    var P = S.plan, board = $('board');
+    board.innerHTML = ''; boxEls = {};
+    P.rows.forEach(function (row) {
+      var r = document.createElement('div');
+      if (row.type === 'line') {
+        r.className = 'row line';
+        board.appendChild(r);
+        return;
+      }
+      var small = row.type === 'helper' || row.type === 'carry';
+      r.className = 'row rt-' + row.type + (small ? ' small' : '');
+      var op = document.createElement('div');
+      op.className = 'cell op';
+      var ob = document.createElement('div'); ob.className = 'box'; ob.textContent = row.op || '';
+      op.appendChild(ob); r.appendChild(op);
+      for (var c = P.width - 1; c >= 0; c--) {
+        var cell = document.createElement('div'); cell.className = 'cell';
+        if (P.colW[c] !== 1) cell.style.width = 'calc(var(--cs) * ' + P.colW[c] + ')';
+        if (row.groups) {
+          var g = row.groups[c];
+          if (g) {
+            var grp = document.createElement('div');
+            grp.className = 'grp' + (row.type === 'carry' ? ' solo' : '');
+            g.forEach(function (gid, gi) {
+              if (gi > 0) { var pl = document.createElement('span'); pl.className = 'plus'; pl.textContent = '+'; grp.appendChild(pl); }
+              var mb = document.createElement('div'); mb.className = 'box ' + P.cells[gid].kind;
+              boxEls[gid] = mb; grp.appendChild(mb);
+            });
+            cell.appendChild(grp);
+          }
+          r.appendChild(cell);
+          continue;
+        }
+        var box = document.createElement('div'); box.className = 'box';
+        var id = row.cells[c];
+        if (id !== undefined) {
+          var info = P.cells[id];
+          box.classList.add(info.kind);
+          boxEls[id] = box;
+        }
+        cell.appendChild(box); r.appendChild(cell);
+      }
+      board.appendChild(r);
+    });
+  }
+
+  function fit() {
+    var P = S.plan; if (!P) return;
+    var wrap = $('boardWrap');
+    var units = 0;
+    P.rows.forEach(function (r) {
+      units += r.type === 'line' ? 0.2 : (r.type === 'helper' || r.type === 'carry') ? 0.68 : 1;
+    });
+    var wu = 1 + P.colW.reduce(function (x, y) { return x + y; }, 0);
+    var h = wrap.clientHeight - 20, w = wrap.clientWidth - 20;
+    var cs = Math.floor(Math.min(h / units, w / wu, 84));
+    cs = Math.max(cs, 30);
+    document.documentElement.style.setProperty('--cs', cs + 'px');
+  }
+
+  function update(popId) {
+    var P = S.plan, st = P.steps[S.idx];
+    var focus = {}; if (st) st.focus.forEach(function (id) { focus[id] = 1; });
+    for (var id in boxEls) {
+      var c = P.cells[id], el = boxEls[id];
+      el.classList.remove('focus', 'target', 'filled', 'faded', 'wrong', 'pop');
+      var txt = '';
+      if (c.kind === 'given') txt = c.value;
+      else if (c.kind === 'faint') txt = '0';
+      else if (c.kind === 'slot' && c.stepIdx < S.idx) { txt = c.value; el.classList.add('filled'); }
+      el.textContent = txt;
+      if (focus[id]) el.classList.add('focus');
+      if (st && st.target === id) el.classList.add('target');
+      if (c.helper && c.part !== undefined && S.idx >= P.partials[c.part].stepEnd && !focus[id]) el.classList.add('faded');
+    }
+    if (popId && boxEls[popId]) boxEls[popId].classList.add('pop');
+
+    // メッセージ
+    $('feedback').textContent = '';
+    if (!st) {
+      $('phase').textContent = 'できた！';
+      $('expr').innerHTML = '<span class="lbl">こたえ</span>' + P.A + ' × ' + P.B + ' ＝ ' + (P.A * P.B);
+      $('say').textContent = 'よくできました！「つぎの問題へ」や「ランダム出題」でちょうせんしよう。';
+    } else {
+      var show = S.hint || S.wrong >= 2;
+      $('phase').textContent = st.phase;
+      $('expr').innerHTML = '<span class="lbl">いまの計算：</span>' + esc(show ? st.expr : st.exprQ);
+      $('say').innerHTML = (S.wrong >= 2 && !S.hint ? '<span class="tag">ヒント</span>' : '') + esc(show ? st.say : st.sayQ);
+      if (S.wrong === 1) $('feedback').textContent = 'おしい！黄色の数をもういちど見て、計算してみよう。';
+      if (S.wrong >= 2) $('feedback').textContent = 'だいじょうぶ、ヒントを見てやってみよう。';
+    }
+    var left = P.steps.length - S.idx;
+    $('progress').textContent = left > 0 ? 'のこり ' + left + ' マス' : 'ぜんぶできた！';
+    $('btnHint').textContent = '💡 計算のヒント：' + (S.hint ? 'ON' : 'OFF');
+    $('btnHint').classList.toggle('on', S.hint);
+    $('btnHint').setAttribute('aria-pressed', S.hint ? 'true' : 'false');
+
+    if (st && boxEls[st.target] && boxEls[st.target].scrollIntoView) {
+      boxEls[st.target].scrollIntoView({ block: 'nearest', inline: 'nearest' });
+    }
+  }
+  function esc(s) { return String(s).replace(/[&<>]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;' }[c]; }); }
+
+  function input(d) {
+    if ($('customOverlay').classList.contains('show') || $('doneOverlay').classList.contains('show')) return;
+    var P = S.plan, st = P.steps[S.idx];
+    if (!st) return;
+    if (d === st.value) {
+      S.idx++; S.wrong = 0;
+      update(st.target);
+      speakNow();
+      if (S.idx >= P.steps.length) setTimeout(showDone, 450);
+    } else {
+      S.wrong++;
+      update();
+      var el = boxEls[st.target];
+      el.classList.remove('wrong'); void el.offsetWidth; el.classList.add('wrong');
+      el.textContent = d;
+      setTimeout(function () { if (S.plan === P && P.steps[S.idx] === st) { el.classList.remove('wrong'); el.textContent = ''; } }, 450);
+      var msg = $('msg'); msg.classList.remove('oops'); void msg.offsetWidth; msg.classList.add('oops');
+      if (S.wrong === 1) speak('おしい！黄色の数をもういちど見て、計算してみよう。');
+      else speak('ヒントだよ。' + st.say);
+    }
+  }
+
+  function undo() {
+    if ($('doneOverlay').classList.contains('show')) hideDone();
+    if (S.idx > 0) { S.idx--; S.wrong = 0; update(); speakNow(); }
+  }
+  function clearAll() { hideDone(); S.idx = 0; S.wrong = 0; update(); speakNow(); }
+
+  $('btnUndo').onclick = undo;
+  $('btnClear').onclick = clearAll;
+  $('btnHint').onclick = function () { S.hint = !S.hint; update(); speakNow(); };
+
+  // ---- 読み上げ（ブラウザの音声合成） ----
+  var synth = window.speechSynthesis;
+  var jaVoice = null;
+  function pickVoice() {
+    if (!synth || !synth.getVoices) return;
+    var vs = synth.getVoices().filter(function (v) { return /^ja/i.test(v.lang); });
+    jaVoice = vs.filter(function (v) { return /kyoko|o-ren|otoya|google|nanami|haruka/i.test(v.name); })[0] || vs[0] || null;
+  }
+  if (synth && typeof SpeechSynthesisUtterance !== 'undefined') {
+    pickVoice();
+    if ('onvoiceschanged' in synth) synth.onvoiceschanged = pickVoice;
+    try { S.voice = localStorage.getItem('hissan-voice') !== 'off'; } catch (e) { S.voice = true; }
+  } else {
+    S.voice = false;
+    $('voiceBox').hidden = true;
+  }
+  function toSpeech(t) {
+    return String(t)
+      .replace(/×/g, ' かける ').replace(/＋/g, ' たす ').replace(/＝/g, ' は ')
+      .replace(/？/g, ' ').replace(/[「」（）]/g, ' ')
+      .replace(/一のくらい/g, 'いちのくらい').replace(/十のくらい/g, 'じゅうのくらい').replace(/百のくらい/g, 'ひゃくのくらい')
+      .replace(/OK/g, 'オーケー').replace(/下ろ/g, 'おろ');
+  }
+  function speak(text) {
+    if (!S.voice || !synth) return;
+    try {
+      var u = new SpeechSynthesisUtterance(toSpeech(text));
+      u.lang = 'ja-JP'; if (jaVoice) u.voice = jaVoice;
+      u.rate = 0.9; u.pitch = 1.05;
+      if (synth.speaking || synth.pending) synth.cancel();
+      synth.speak(u);
+    } catch (e) { /* 読み上げできない環境では何もしない */ }
+  }
+  function speakNow() {
+    var st = S.plan.steps[S.idx];
+    if (!st) { speak('よくできました！'); return; }
+    var show = S.hint || S.wrong >= 2;
+    speak(show ? st.say : st.sayQ);
+  }
+  function paintVoice() {
+    $('btnVoice').textContent = '🔊 読み上げ：' + (S.voice ? 'ON' : 'OFF');
+    $('btnVoice').classList.toggle('on', S.voice);
+    $('btnVoice').setAttribute('aria-pressed', S.voice ? 'true' : 'false');
+  }
+  $('btnVoice').onclick = function () {
+    S.voice = !S.voice;
+    try { localStorage.setItem('hissan-voice', S.voice ? 'on' : 'off'); } catch (e) {}
+    if (!S.voice && synth) synth.cancel();
+    paintVoice();
+    if (S.voice) speakNow();
+  };
+  $('btnSay').onclick = function () { var was = S.voice; S.voice = true; speakNow(); S.voice = was; };
+  paintVoice();
+  $('btnRandom').onclick = randomProblem;
+
+  // じぶんで問題
+  $('btnCustom').onclick = function () {
+    $('inA').value = ''; $('inB').value = ''; $('customErr').textContent = '';
+    $('customOverlay').classList.add('show');
+    setTimeout(function () { $('inA').focus(); }, 50);
+  };
+  $('btnCancel').onclick = function () { $('customOverlay').classList.remove('show'); };
+  $('btnStart').onclick = startCustom;
+  ['inA', 'inB'].forEach(function (id) {
+    $(id).addEventListener('keydown', function (e) { if (e.key === 'Enter') { e.preventDefault(); startCustom(); } });
+  });
+  function startCustom() {
+    var sa = $('inA').value.trim().replace(/[０-９]/g, function (c) { return String.fromCharCode(c.charCodeAt(0) - 0xFEE0); });
+    var sb = $('inB').value.trim().replace(/[０-９]/g, function (c) { return String.fromCharCode(c.charCodeAt(0) - 0xFEE0); });
+    var err = '';
+    if (!/^[1-9][0-9]{1,2}$/.test(sa)) err = 'かけられる数は 10〜999 の数を入れてね。';
+    else if (!/^[1-9][0-9]{0,2}$/.test(sb)) err = 'かける数は 1〜999 の数を入れてね。';
+    else if (sb.length > sa.length) err = 'かける数のけた数は、かけられる数より多くしないでね。';
+    if (err) { $('customErr').textContent = err; return; }
+    $('customOverlay').classList.remove('show');
+    document.activeElement && document.activeElement.blur && document.activeElement.blur();
+    start(Number(sa), Number(sb));
+  }
+
+  // キーボード
+  document.addEventListener('keydown', function (e) {
+    if ($('customOverlay').classList.contains('show')) {
+      if (e.key === 'Escape') $('customOverlay').classList.remove('show');
+      return;
+    }
+    if ($('doneOverlay').classList.contains('show')) {
+      if (e.key === 'Escape' || e.key === 'Enter') hideDone();
+      if (e.key === 'Backspace') { e.preventDefault(); undo(); }
+      return;
+    }
+    if (/^[0-9]$/.test(e.key)) { e.preventDefault(); input(Number(e.key)); }
+    else if (e.key === 'Backspace') { e.preventDefault(); undo(); }
+  });
+
+  // よくできました
+  $('btnNext').onclick = randomProblem;
+  $('btnAgain').onclick = clearAll;
+  $('btnClose').onclick = hideDone;
+  function showDone() {
+    if (S.idx < S.plan.steps.length) return;
+    $('doneEq').textContent = S.A + ' × ' + S.B + ' ＝ ' + (S.A * S.B);
+    $('doneOverlay').classList.add('show');
+    drawHanamaru();
+    confetti();
+  }
+  function hideDone() { $('doneOverlay').classList.remove('show'); }
+
+  function drawHanamaru() {
+    var pts = [], i, th, r;
+    for (i = 0; i <= 360; i++) {
+      th = i / 360 * Math.PI * 2;
+      r = 74 + 16 * Math.abs(Math.sin(th * 4));
+      pts.push((100 + r * Math.cos(th)).toFixed(1) + ',' + (100 + r * Math.sin(th)).toFixed(1));
+    }
+    var sp = [];
+    for (i = 0; i <= 300; i++) {
+      var t = i / 300; th = t * Math.PI * 2 * 3.2 - Math.PI / 2;
+      r = 8 + 50 * t;
+      sp.push((100 + r * Math.cos(th)).toFixed(1) + ',' + (100 + r * Math.sin(th)).toFixed(1));
+    }
+    var f = $('hmFlower'), s = $('hmSpiral');
+    f.setAttribute('d', 'M' + pts.join(' L'));
+    s.setAttribute('d', 'M' + sp.join(' L'));
+    [[s, 0], [f, 0.7]].forEach(function (pair) {
+      var el = pair[0], len = el.getTotalLength();
+      el.style.transition = 'none';
+      el.style.strokeDasharray = len; el.style.strokeDashoffset = len;
+      void el.getBoundingClientRect();
+      el.style.transition = 'stroke-dashoffset 0.8s ease-out ' + pair[1] + 's';
+      el.style.strokeDashoffset = 0;
+    });
+  }
+
+  var confAnim = null;
+  function confetti() {
+    var cv = $('confetti'), ctx = cv.getContext('2d');
+    var W = cv.width = window.innerWidth, H = cv.height = window.innerHeight;
+    var colors = ['#e53935', '#fb8c00', '#fdd835', '#43a047', '#1e88e5', '#8e24aa', '#ec407a'];
+    var ps = [];
+    for (var i = 0; i < 160; i++) {
+      ps.push({ x: Math.random() * W, y: -20 - Math.random() * H * 0.5, vx: -1.5 + Math.random() * 3, vy: 2 + Math.random() * 3.5,
+        s: 6 + Math.random() * 7, a: Math.random() * 6.28, va: -0.2 + Math.random() * 0.4, c: colors[i % colors.length] });
+    }
+    var t0 = performance.now();
+    if (confAnim) cancelAnimationFrame(confAnim);
+    (function frame(now) {
+      ctx.clearRect(0, 0, W, H);
+      ps.forEach(function (p) {
+        p.x += p.vx; p.y += p.vy; p.a += p.va;
+        ctx.save(); ctx.translate(p.x, p.y); ctx.rotate(p.a);
+        ctx.fillStyle = p.c; ctx.fillRect(-p.s / 2, -p.s / 4, p.s, p.s / 2);
+        ctx.restore();
+      });
+      if (now - t0 < 3500) confAnim = requestAnimationFrame(frame);
+      else ctx.clearRect(0, 0, W, H);
+    })(t0);
+  }
+
+  window.addEventListener('resize', function () { fit(); });
+  // メッセージ欄の行数が変わってボードの高さが変わったときも、マスの大きさを合わせ直す
+  if (typeof ResizeObserver !== 'undefined') {
+    var lastH = 0;
+    var boardRO = new ResizeObserver(function () {
+      var hh = $('boardWrap').clientHeight;
+      if (Math.abs(hh - lastH) > 2) { lastH = hh; fit(); }
+    });
+    boardRO.observe($('boardWrap'));
+  }
+  start(36, 4, true);
+})();
+</script>
+</body>
+</html>
