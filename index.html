@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>かけ算の筆算れんしゅう</title>
-<meta name="claude:search" content="小学生がかけ算の筆算を1ステップずつ練習する学習アプリ。黄色のマスが今計算する数、緑のマスが答えを書く場所を示し、テンキーで数字を入れると次へ進む。くり上がり用の小さな補助マス、2けた×1けたから3けた×3けたまでの出題、答えの表示、つまずいたときのヒント（かけ算は九九表、たし算はりんごの絵）、今やることの読み上げ、できたときの花丸と紙吹雪がある。方眼ノート風のタブレット向け画面。">
+<meta name="claude:search" content="小学生がかけ算の筆算を1ステップずつ練習する学習アプリ。黄色のマスが今計算する数、緑のマスが答えを書く場所を示し、テンキーで数字を入れると次へ進む。⚙️で、数字を指で緑のマスまでスライドして入れるモードや、緑の色が1秒で消える慣れた子向けのモードも選べる。くり上がり用の小さな補助マス、2けた×1けたから3けた×3けたまでの出題、答えの表示、つまずいたときのヒント（かけ算は九九表、たし算はりんごの絵）、今やることの読み上げ、できたときの花丸と紙吹雪がある。方眼ノート風のタブレット向け画面。">
 <meta name="color-scheme" content="light">
 <style>
 :root{
@@ -275,6 +275,48 @@ button{ font-family:inherit; touch-action:manipulation; cursor:pointer; }
 .celebrate .eq{ font-size:26px; font-weight:bold; margin:6px 0 4px; color:#37474f; }
 #hanamaru{ width:190px; height:190px; display:block; margin:0 auto; }
 #confetti{ position:fixed; inset:0; pointer-events:none; z-index:30; }
+
+/* ---- あそびかた（入れかた・緑のマス） ---- */
+.setcard{ max-width:480px; }
+.setLbl{ text-align:left; font-weight:bold; color:#37474f; margin:12px 0 6px; font-size:16px; }
+.opts{ display:grid; grid-template-columns:1fr 1fr; gap:10px; }
+.opt{
+  border:3px solid #cfd8dc; background:#fff; border-radius:16px; padding:10px 6px;
+  display:flex; flex-direction:column; align-items:center; gap:2px; color:#37474f; font-size:18px;
+}
+.opt .ic{ font-size:30px; line-height:1.2; }
+.opt small{ font-size:13px; color:var(--sub); line-height:1.3; font-weight:normal; }
+.opt[aria-pressed="true"]{ border-color:#1e88e5; background:#e3f2fd; color:#0d47a1; box-shadow:0 0 0 3px rgba(30,136,229,.2); }
+.opt:active{ transform:scale(.97); }
+
+/* スライドモードの数字タイル */
+.keypad.slide .key{
+  touch-action:none; -webkit-touch-callout:none; cursor:grab;
+  background:#fffde7; color:#e65100;
+  box-shadow:0 4px 0 #ffcc80, 0 0 0 2px #ffe082 inset;
+}
+.keypad.slide .key:active{ transform:none; background:#fff8e1; box-shadow:0 4px 0 #ffcc80, 0 0 0 2px #ffe082 inset; }
+.keypad.slide .key.lift{ opacity:.35; }
+.dragGhost{
+  --gs:64px;
+  position:fixed; left:0; top:0; z-index:40; pointer-events:none;
+  width:var(--gs); height:var(--gs); margin:calc(var(--gs) / -2) 0 0 calc(var(--gs) / -2);
+  display:flex; align-items:center; justify-content:center;
+  font-size:calc(var(--gs) * .62); font-weight:bold; color:#e65100;
+  background:rgba(255,248,225,.72); border:3px solid #ffb300; border-radius:14px;
+  box-shadow:0 8px 18px rgba(0,0,0,.25);
+}
+.dragGhost.back{ transition:transform .25s ease-in, opacity .25s; opacity:.15; }
+.box.hover{ outline:3px solid #1e88e5; outline-offset:2px; }
+
+/* 緑の色が消えたマス（ほかの空きマスと同じ見た目にもどす） */
+.box.target.hideMark{
+  background:rgba(255,255,255,.85) !important; border:2px dashed #b0c4d4 !important;
+  box-shadow:none !important; animation:none !important;
+  transition:background-color .6s, border-color .6s;
+}
+.row.small .box.target.hideMark{ background:var(--helperBg) !important; border:2px dashed #90caf9 !important; }
+.row.small .grp .box.target.hideMark{ background:#fff !important; border:2px solid #90caf9 !important; }
 </style>
 </head>
 <body>
@@ -285,6 +327,7 @@ button{ font-family:inherit; touch-action:manipulation; cursor:pointer; }
     <div class="newq">
       <button class="chip alt" id="btnRandom">🎲 ランダム出題</button>
       <button class="chip alt" id="btnCustom">✏️ じぶんで問題</button>
+      <button class="chip alt" id="btnSet" aria-label="あそびかた" title="あそびかた">⚙️</button>
     </div>
   </header>
 
@@ -336,6 +379,24 @@ button{ font-family:inherit; touch-action:manipulation; cursor:pointer; }
       <button class="big" id="btnStart">スタート</button>
       <button class="big gray" id="btnCancel">やめる</button>
     </div>
+  </div>
+</div>
+
+<!-- あそびかた -->
+<div class="overlay" id="setOverlay">
+  <div class="card setcard" role="dialog" aria-labelledby="setTitle">
+    <h2 id="setTitle">⚙️ あそびかた</h2>
+    <div class="setLbl">数字の入れかた</div>
+    <div class="opts" id="optInput">
+      <button class="opt" data-v="tap"><span class="ic">👉</span><b>タッチ</b><small>数字のボタンをおす</small></button>
+      <button class="opt" data-v="slide"><span class="ic">👆</span><b>スライド</b><small>数字を指で<br>緑のマスまで動かす</small></button>
+    </div>
+    <div class="setLbl">緑のマス（つぎに書くところ）</div>
+    <div class="opts" id="optFade">
+      <button class="opt" data-v="off"><span class="ic">🟩</span><b>ずっと出る</b><small>はじめはこちら</small></button>
+      <button class="opt" data-v="on"><span class="ic">⏱️</span><b>1秒で消える</b><small>なれてきたら</small></button>
+    </div>
+    <div class="btns"><button class="big" id="btnSetOk">OK</button></div>
   </div>
 </div>
 
@@ -620,11 +681,31 @@ if (typeof document !== 'undefined') (function () {
     bt.onclick = function () { S.n = md[0]; S.m = md[1]; randomProblem(); };
     $('modes').appendChild(bt);
   });
-  // テンキー
+  // あそびかた：数字の入れかた（tap / slide）と、緑のマスが1秒で消えるか
+  var MODE = { input: 'tap', fade: false };
+  try {
+    MODE.input = localStorage.getItem('hissan-input') === 'slide' ? 'slide' : 'tap';
+    MODE.fade = localStorage.getItem('hissan-fade') === 'on';
+  } catch (e) { /* そのまま */ }
+
+  // テンキー（スライドモードでは、指で動かす数字タイルになる）
   [1, 2, 3, 4, 5, 6, 7, 8, 9, 0].forEach(function (d) {
     var k = document.createElement('button');
     k.className = 'key' + (d === 0 ? ' k0' : ''); k.textContent = d;
-    k.onclick = function () { input(d); };
+    k.dataset.d = d;
+    k.onclick = function (e) {
+      if (MODE.input === 'slide') {
+        // キーボード操作（Enter・スペース）でおされたときだけ、やり方を教える
+        if (e && e.detail === 0 && !drag) slideTip();
+        return;
+      }
+      input(d);
+    };
+    k.addEventListener('pointerdown', dragDown);
+    k.addEventListener('pointermove', dragMove);
+    k.addEventListener('pointerup', dragUp);
+    k.addEventListener('pointercancel', dragCancel);
+    k.addEventListener('lostpointercapture', function (e) { if (drag && drag.id === e.pointerId && !drag.done) dragCancel(e); });
     $('keypad').appendChild(k);
   });
 
@@ -725,7 +806,7 @@ if (typeof document !== 'undefined') (function () {
     var focus = {}; if (st) st.focus.forEach(function (id) { focus[id] = 1; });
     for (var id in boxEls) {
       var c = P.cells[id], el = boxEls[id];
-      el.classList.remove('focus', 'target', 'filled', 'faded', 'wrong', 'pop');
+      el.classList.remove('focus', 'target', 'filled', 'faded', 'wrong', 'pop', 'hideMark', 'hover');
       var txt = '';
       if (c.kind === 'given') txt = c.value;
       else if (c.kind === 'faint') txt = '0';
@@ -762,11 +843,149 @@ if (typeof document !== 'undefined') (function () {
     if (st && boxEls[st.target] && boxEls[st.target].scrollIntoView) {
       boxEls[st.target].scrollIntoView({ block: 'nearest', inline: 'nearest' });
     }
+    scheduleFade();
+  }
+
+  // ---- 緑のマスが1秒で消えるモード ----
+  // 新しいマスになったとき・まちがえたときは、もういちど1秒だけ緑を見せる。
+  // 2回まちがえたとき（ヒントが出たとき）と「答えを見る」がONのときは消さない。
+  var fadeTimer = null;
+  function scheduleFade() {
+    if (fadeTimer) { clearTimeout(fadeTimer); fadeTimer = null; }
+    var st = S.plan && S.plan.steps[S.idx];
+    if (!st) return;
+    var el = boxEls[st.target];
+    if (!el) return;
+    el.classList.remove('hideMark');
+    if (!MODE.fade || S.hint || S.wrong >= 2) return;
+    fadeTimer = setTimeout(function () {
+      fadeTimer = null;
+      if (S.plan.steps[S.idx] === st && boxEls[st.target] === el) el.classList.add('hideMark');
+    }, 1000);
+  }
+
+  // ---- スライドモード：数字タイルを指で緑のマスまで動かす ----
+  var drag = null;
+  function anyOverlay() {
+    return ['customOverlay', 'doneOverlay', 'setOverlay'].some(function (id) { return $(id).classList.contains('show'); });
+  }
+  function dragDown(e) {
+    if (MODE.input !== 'slide') return;
+    if (e.pointerType === 'mouse' && e.button !== 0) return;
+    if (drag || anyOverlay()) return;
+    var key = e.currentTarget;
+    e.preventDefault();
+    try { key.setPointerCapture(e.pointerId); } catch (er) { /* なし */ }
+    drag = { d: Number(key.dataset.d), key: key, id: e.pointerId, x0: e.clientX, y0: e.clientY,
+      moved: false, ghost: null, touch: e.pointerType !== 'mouse', hover: null, done: false };
+  }
+  // 指でかくれないように、タッチのときは数字を指の少し上に出す
+  function dropPoint(e) {
+    var off = drag.touch ? drag.gs * 0.75 : 0;
+    return { x: e.clientX, y: e.clientY - off };
+  }
+  function dragMove(e) {
+    if (!drag || e.pointerId !== drag.id) return;
+    e.preventDefault();
+    if (!drag.moved) {
+      var dx = e.clientX - drag.x0, dy = e.clientY - drag.y0;
+      if (dx * dx + dy * dy < 64) return;
+      drag.moved = true;
+      closeKuku();
+      var g = document.createElement('div');
+      g.className = 'dragGhost'; g.textContent = drag.d;
+      var cs = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--cs')) || 60;
+      drag.gs = Math.round(Math.max(52, Math.min(80, cs * 1.05)));
+      g.style.setProperty('--gs', drag.gs + 'px');
+      document.body.appendChild(g);
+      drag.ghost = g;
+      drag.key.classList.add('lift');
+    }
+    var p = dropPoint(e);
+    drag.ghost.style.transform = 'translate(' + p.x + 'px,' + p.y + 'px) scale(1.06)';
+    var hid = pickBox(p);
+    if (hid !== drag.hover) {
+      if (drag.hover && boxEls[drag.hover]) boxEls[drag.hover].classList.remove('hover');
+      drag.hover = hid;
+      if (hid && boxEls[hid]) boxEls[hid].classList.add('hover');
+    }
+  }
+  function endDrag() {
+    if (!drag) return;
+    drag.done = true;
+    if (drag.hover && boxEls[drag.hover]) boxEls[drag.hover].classList.remove('hover');
+    drag.key.classList.remove('lift');
+    var d = drag; drag = null;
+    return d;
+  }
+  function flyBack(d) {
+    var g = d.ghost; if (!g) return;
+    var r = d.key.getBoundingClientRect();
+    g.classList.add('back');
+    g.style.transform = 'translate(' + (r.left + r.width / 2) + 'px,' + (r.top + r.height / 2) + 'px) scale(.7)';
+    setTimeout(function () { if (g.parentNode) g.parentNode.removeChild(g); }, 280);
+  }
+  function dragUp(e) {
+    if (!drag || e.pointerId !== drag.id) return;
+    e.preventDefault();
+    var p = drag.moved ? dropPoint(e) : null;
+    var d = endDrag();
+    if (!d.moved) { slideTip(); return; }
+    var st = S.plan.steps[S.idx];
+    var hit = pickBox(p);
+    if (st && hit === st.target) {
+      if (d.ghost.parentNode) d.ghost.parentNode.removeChild(d.ghost);
+      input(d.d);
+    } else if (st && (hit || insideBoard(p))) {
+      flyBack(d);
+      missPlace();
+    } else {
+      flyBack(d);
+    }
+  }
+  function dragCancel(e) {
+    if (!drag || (e && e.pointerId !== drag.id)) return;
+    var d = endDrag();
+    flyBack(d);
+  }
+  // 指を離した場所にいちばん近い「まだ書いていないマス」をさがす（小さいマスも入れやすいよう少し広めに）
+  function pickBox(p) {
+    var P = S.plan; if (!P || !p) return null;
+    var cs = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--cs')) || 60;
+    var tol = Math.max(12, cs * 0.22);
+    var best = null, bestD = Infinity;
+    for (var id in boxEls) {
+      var c = P.cells[id];
+      if (c.kind !== 'slot' || c.stepIdx < S.idx) continue;
+      var r = boxEls[id].getBoundingClientRect();
+      if (!r.width) continue;
+      if (p.x < r.left - tol || p.x > r.right + tol || p.y < r.top - tol || p.y > r.bottom + tol) continue;
+      var dx = p.x - (r.left + r.width / 2), dy = p.y - (r.top + r.height / 2);
+      var dd = dx * dx + dy * dy;
+      if (dd < bestD) { bestD = dd; best = id; }
+    }
+    return best;
+  }
+  function insideBoard(p) {
+    var r = $('boardWrap').getBoundingClientRect();
+    return p.x >= r.left && p.x <= r.right && p.y >= r.top && p.y <= r.bottom;
+  }
+  function missPlace() {
+    scheduleFade(); // 緑が消えていたら、もういちど1秒だけ見せる
+    var t = 'そのマスじゃないよ。緑のマスまでスライドしよう。';
+    $('feedback').textContent = t; $('feedback').classList.remove('tip');
+    var msg = $('msg'); msg.classList.remove('oops'); void msg.offsetWidth; msg.classList.add('oops');
+    speak(t);
+  }
+  function slideTip() {
+    var st = S.plan && S.plan.steps[S.idx];
+    if (!st) return;
+    tip('数字を指でおさえたまま、緑のマスまでスライドしよう。');
   }
   function esc(s) { return String(s).replace(/[&<>]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;' }[c]; }); }
 
   function input(d) {
-    if ($('customOverlay').classList.contains('show') || $('doneOverlay').classList.contains('show')) return;
+    if (anyOverlay()) return;
     closeKuku();
     var P = S.plan, st = P.steps[S.idx];
     if (!st) return;
@@ -862,7 +1081,11 @@ if (typeof document !== 'undefined') (function () {
     $('kukuTable').innerHTML = t;
     $('kukuOverlay').classList.add('show');
   }
-  function closeKuku() { $('kukuOverlay').classList.remove('show'); }
+  function closeKuku() {
+    var was = $('kukuOverlay').classList.contains('show');
+    $('kukuOverlay').classList.remove('show');
+    if (was && S.plan) scheduleFade(); // 九九表を見ているあいだに緑が消えていたら、もういちど見せる
+  }
   $('btnHelp').onclick = showHelp;
   $('btnKukuClose').onclick = closeKuku;
   $('kukuOverlay').addEventListener('click', function (e) { if (e.target === this) closeKuku(); });
@@ -1052,8 +1275,50 @@ if (typeof document !== 'undefined') (function () {
     start(Number(sa), Number(sb));
   }
 
+  // ---- ⚙️ あそびかた ----
+  function paintSet() {
+    document.querySelectorAll('#optInput .opt').forEach(function (b) { b.setAttribute('aria-pressed', b.dataset.v === MODE.input ? 'true' : 'false'); });
+    document.querySelectorAll('#optFade .opt').forEach(function (b) { b.setAttribute('aria-pressed', (b.dataset.v === 'on') === MODE.fade ? 'true' : 'false'); });
+    $('keypad').classList.toggle('slide', MODE.input === 'slide');
+    $('btnSet').textContent = '⚙️' + (MODE.input === 'slide' ? ' 👆' : '') + (MODE.fade ? ' ⏱️' : '');
+    $('btnSet').title = 'あそびかた：' + (MODE.input === 'slide' ? 'スライド' : 'タッチ') + '・緑のマス ' + (MODE.fade ? '1秒で消える' : 'ずっと出る');
+  }
+  var setBefore = null;
+  $('btnSet').onclick = function () {
+    setBefore = { input: MODE.input, fade: MODE.fade };
+    paintSet();
+    $('setOverlay').classList.add('show');
+  };
+  document.querySelectorAll('#optInput .opt').forEach(function (b) {
+    b.onclick = function () { MODE.input = b.dataset.v; paintSet(); };
+  });
+  document.querySelectorAll('#optFade .opt').forEach(function (b) {
+    b.onclick = function () { MODE.fade = b.dataset.v === 'on'; paintSet(); };
+  });
+  function closeSet() {
+    $('setOverlay').classList.remove('show');
+    try {
+      localStorage.setItem('hissan-input', MODE.input);
+      localStorage.setItem('hissan-fade', MODE.fade ? 'on' : 'off');
+    } catch (e) { /* 保存できなくてもそのまま使える */ }
+    var b = setBefore || MODE; setBefore = null;
+    update();
+    // 変えたモードのやり方を1回だけ伝える
+    var t = '';
+    if (MODE.input === 'slide' && b.input !== 'slide') t += '数字を指でおさえたまま、緑のマスまでスライドしよう。';
+    if (MODE.fade && !b.fade) t += '緑の色は1秒で消えるよ。どこに書くか、よく見ておこう。';
+    if (t) tip(t);
+  }
+  $('btnSetOk').onclick = closeSet;
+  $('setOverlay').addEventListener('click', function (e) { if (e.target === this) closeSet(); });
+  paintSet();
+
   // キーボード
   document.addEventListener('keydown', function (e) {
+    if ($('setOverlay').classList.contains('show')) {
+      if (e.key === 'Escape' || e.key === 'Enter') { e.preventDefault(); closeSet(); }
+      return;
+    }
     if ($('customOverlay').classList.contains('show')) {
       if (e.key === 'Escape') $('customOverlay').classList.remove('show');
       return;
