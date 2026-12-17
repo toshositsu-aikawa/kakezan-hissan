@@ -53,7 +53,7 @@ button{ font-family:inherit; touch-action:manipulation; cursor:pointer; }
 /* ---- メッセージ欄 ---- */
 .msg{
   background:#fff; border:2px solid #bbdefb; border-radius:14px;
-  padding:6px 14px; min-height:84px;
+  padding:6px 14px; min-height:64px;
   box-shadow:0 2px 0 #bbdefb;
 }
 .msgHead{ display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap; }
@@ -116,13 +116,36 @@ button{ font-family:inherit; touch-action:manipulation; cursor:pointer; }
 
 /* ---- 筆算ボード ---- */
 .boardWrap{
-  flex:1 1 auto; min-height:0; overflow:auto; display:flex;
+  flex:1 1 auto; min-height:0; min-width:0; overflow:auto; display:flex;
   background:#fff; border-radius:16px; border:2px solid #cfe0ee;
   background-image:linear-gradient(#eef5fb 1px,transparent 1px),linear-gradient(90deg,#eef5fb 1px,transparent 1px);
   background-size:20px 20px;
   padding:8px;
 }
-.board{ margin:auto; display:flex; flex-direction:column; }
+.board{ display:flex; flex-direction:column; }
+/* 筆算と、その右どなりの横の式 */
+.boardRow{ margin:auto; display:flex; align-items:center; gap:var(--eg, 14px); }
+.exprSide{
+  width:var(--ew, 180px); flex:none; align-self:center;
+  background:#f3f9ff; border:2px solid #bbdefb; border-radius:14px;
+  padding:8px 10px;
+}
+.exprSide .expr{
+  margin:0; font-size:max(17px, calc(var(--cs) * .5)); line-height:1.35; letter-spacing:0;
+  display:flex; flex-wrap:wrap; align-items:center; gap:2px .3em;
+}
+.exprSide .expr .lbl{ flex-basis:100%; font-size:max(12px, calc(var(--cs) * .22)); margin:0 0 2px; }
+.exprSide .expr .tk{ white-space:nowrap; }
+.exprSide .expr .txt{ font-size:max(15px, calc(var(--cs) * .34)); line-height:1.4; }
+.exprSide .calcAns{ margin-left:0; }
+.exprSide .abox{ width:max(38px, calc(var(--cs) * .62)); height:max(48px, calc(var(--cs) * .8)); font-size:max(26px, calc(var(--cs) * .5)); }
+.exprSide .dtile{ width:max(46px, calc(var(--cs) * .72)); height:max(50px, calc(var(--cs) * .8)); font-size:max(30px, calc(var(--cs) * .56)); }
+/* スマホのたて：欄をせまくして、式は折り返す */
+.exNarrow .exprSide{ padding:6px; border-radius:10px; }
+.exNarrow .exprSide .expr .lbl{ font-size:11px; }
+.exNarrow .exprSide .abox{ width:36px; height:44px; font-size:24px; }
+.exNarrow .exprSide .dtile{ width:42px; height:46px; font-size:28px; }
+.exNarrow .exprSide .calcAns{ flex-wrap:wrap; max-width:100%; }
 .board .row{ display:flex; flex-wrap:nowrap; gap:0; margin:0; padding:0; }
 .cell{
   width:var(--cs); height:var(--cs);
@@ -309,7 +332,7 @@ button{ font-family:inherit; touch-action:manipulation; cursor:pointer; }
 .dragGhost.back{ transition:transform .25s ease-in, opacity .25s; opacity:.15; }
 .box.hover{ outline:3px solid #1e88e5; outline-offset:2px; }
 
-/* 計算してスライド：上で答えを入れる箱と、答えの数字タイル */
+/* 計算してスライド：筆算の右で答えを入れる箱と、答えの数字タイル */
 .calcAns{ display:inline-flex; gap:5px; vertical-align:middle; margin-left:2px; }
 .calcAns.shake{ animation:shake .42s; }
 .abox{
@@ -474,7 +497,6 @@ button{ font-family:inherit; touch-action:manipulation; cursor:pointer; }
       <div class="legend"><span><i style="background:#FFF59D"></i>計算する数</span><span><i style="background:#A5D6A7"></i>ここに書く</span></div>
     </div>
     <div class="exprRow">
-      <div class="expr" id="expr"></div>
       <div class="art" id="art" hidden></div>
     </div>
     <div class="feedback" id="feedback"></div>
@@ -483,7 +505,7 @@ button{ font-family:inherit; touch-action:manipulation; cursor:pointer; }
   </section>
 
   <div class="work">
-    <main class="boardWrap" id="boardWrap"><div class="board" id="board"></div></main>
+    <main class="boardWrap" id="boardWrap"><div class="boardRow"><div class="board" id="board"></div><div class="exprSide" id="exprSide"><div class="expr" id="expr"></div></div></div></main>
     <div class="side">
       <div class="tools">
         <button class="tool icon" id="btnUndo" aria-label="1つもどる" title="1つもどる">↩️</button>
@@ -522,7 +544,7 @@ button{ font-family:inherit; touch-action:manipulation; cursor:pointer; }
     <div class="opts three" id="optInput">
       <button class="opt" data-v="tap"><span class="ic">👉</span><b>タッチ</b><small>ボタンをおす</small></button>
       <button class="opt" data-v="slide"><span class="ic">👆</span><b>スライド</b><small>指で動かす</small></button>
-      <button class="opt" data-v="calc"><span class="ic">🧮</span><b>計算して<br>スライド</b><small>上で答えを出して下へ</small></button>
+      <button class="opt" data-v="calc"><span class="ic">🧮</span><b>計算して<br>スライド</b><small>右で答えを出してマスへ</small></button>
     </div>
     <div class="setLbl">緑のマス（つぎに書くところ）</div>
     <div class="opts" id="optFade">
@@ -935,9 +957,25 @@ if (typeof document !== 'undefined') (function () {
     });
     var wu = 1 + P.colW.reduce(function (x, y) { return x + y; }, 0);
     var h = wrap.clientHeight - 20, w = wrap.clientWidth - 20;
-    var cs = Math.floor(Math.min(h / units, w / wu, 84));
-    cs = Math.max(cs, 30);
-    document.documentElement.style.setProperty('--cs', cs + 'px');
+    // 右どなりの式の欄：マス3つぶんの幅（ふつうは 150px 以上、スマホのたてでは 84px 以上）＋すきま
+    var narrow = w < 520;
+    var EU = 3, EMIN = narrow ? 80 : 150, GAP = narrow ? 6 : 14;
+    document.body.classList.toggle('exNarrow', narrow);
+    var csW = (w - GAP) / (wu + EU);
+    if (csW * EU < EMIN) csW = (w - GAP - EMIN) / wu;
+    var cs = Math.floor(Math.min(h / units, csW, 84));
+    cs = Math.max(cs, narrow ? 28 : 30);
+    var root = document.documentElement.style;
+    root.setProperty('--cs', cs + 'px');
+    root.setProperty('--ew', Math.max(EMIN, Math.round(cs * EU)) + 'px');
+    root.setProperty('--eg', GAP + 'px');
+    // 見つもりより少し大きくなってはみ出したときは、はみ出さなくなるまで少しずつ小さくする
+    var floor = narrow ? 28 : 30;
+    for (var k = 0; k < 12 && cs > floor && (wrap.scrollHeight > wrap.clientHeight + 1 || wrap.scrollWidth > wrap.clientWidth + 1); k++) {
+      cs--;
+      root.setProperty('--cs', cs + 'px');
+      root.setProperty('--ew', Math.max(EMIN, Math.round(cs * EU)) + 'px');
+    }
   }
 
   function update(popId) {
@@ -964,7 +1002,7 @@ if (typeof document !== 'undefined') (function () {
     $('btnHelp').disabled = !st;
     if (!st) {
       $('phase').textContent = 'できた！';
-      $('expr').innerHTML = '<span class="lbl">こたえ</span>' + P.A + ' × ' + P.B + ' ＝ ' + (P.A * P.B);
+      $('expr').innerHTML = '<span class="lbl">こたえ</span>' + fmtExpr(P.A + ' × ' + P.B + ' ＝ ' + (P.A * P.B), true);
       $('say').textContent = 'よくできました！「つぎの問題へ」や「ランダム出題」でちょうせんしよう。';
     } else {
       var show = S.hint || S.wrong >= 2;
@@ -974,9 +1012,9 @@ if (typeof document !== 'undefined') (function () {
         var ci = calcInfo(st);
         $('expr').innerHTML = calcHTML(st, ci);
         bindTiles();
-        if (!S.calc.solved && !show) sayTxt = 'まず上で「' + ci.text + '」を計算して、答えを数字のボタンで入れよう。';
+        if (!S.calc.solved && !show) sayTxt = 'まず右で「' + ci.text + '」を計算して、答えを数字のボタンで入れよう。';
         else if (S.calc.solved && !show) {
-          // 計算はもう上でできたので、「どの数字をどこへ」だけを短く言う
+          // 計算はもう右でできたので、「どの数字をどこへ」だけを短く言う
           sayTxt = st.sayQ
             .replace(/[^。、]*を計算しよう。/, '').replace(/[^。、]*を計算して、/, '').replace(/[^。、]*の答えを考えて、/, '')
             .replace(/黄色の数をたそう。/, '').replace(/黄色の数をたして、/, '').replace(/10より大きくなったら、/, '')
@@ -984,7 +1022,7 @@ if (typeof document !== 'undefined') (function () {
             .replace(/書こう。$/, 'スライドしよう。').replace(/下ろそう。$/, 'スライドしよう。');
         }
       } else {
-        $('expr').innerHTML = '<span class="lbl">いまの計算：</span>' + esc(show ? st.expr : st.exprQ);
+        $('expr').innerHTML = '<span class="lbl">いまの計算</span>' + fmtExpr(show ? st.expr : st.exprQ);
       }
       var okTag = MODE.input === 'calc' && S.calc.solved && S.calc.okIdx === S.idx && !(S.wrong >= 2 && !S.hint);
       $('say').innerHTML = (S.wrong >= 2 && !S.hint ? '<span class="tag">ヒント</span>' : '') + (okTag ? '<span class="tag">せいかい！</span>' : '') + esc(sayTxt);
@@ -1126,7 +1164,8 @@ if (typeof document !== 'undefined') (function () {
     return best;
   }
   function insideBoard(p) {
-    var r = $('boardWrap').getBoundingClientRect();
+    var r = $('boardWrap').getBoundingClientRect(), e = $('exprSide').getBoundingClientRect();
+    if (p.x >= e.left && p.x <= e.right && p.y >= e.top && p.y <= e.bottom) return false;
     return p.x >= r.left && p.x <= r.right && p.y >= r.top && p.y <= r.bottom;
   }
   function missPlace() {
@@ -1136,7 +1175,7 @@ if (typeof document !== 'undefined') (function () {
     var msg = $('msg'); msg.classList.remove('oops'); void msg.offsetWidth; msg.classList.add('oops');
     speak(t);
   }
-  // ---- 計算してスライド：上で答えを入れ、その答えの数字を下のマスへ動かす ----
+  // ---- 計算してスライド：筆算の右で答えを入れ、その答えの数字をマスへ動かす ----
   // かけ算のくり上がりと一のくらいのように、同じ計算が続くときは、1回答えればそのまま使える
   function calcInfo(st) {
     var h = st.hint || {};
@@ -1150,12 +1189,24 @@ if (typeof document !== 'undefined') (function () {
     if (st.focus !== S.calc.focus) S.calc = { focus: st.focus, entry: '', solved: false };
     if (MODE.input === 'calc' && (calcInfo(st).auto || S.hint)) S.calc.solved = true;
   }
+  // 横の式を、せまい欄でも「＋ 7」「＝ ？」のまとまりで折り返せるように分ける
+  function fmtExpr(str, eqApart) {
+    str = String(str);
+    if (!/[×＋＝]/.test(str)) return '<span class="txt">' + esc(str) + '</span>';
+    var parts = str.split(' '), out = [], cur = '';
+    parts.forEach(function (w) {
+      if (/^[×＋＝]$/.test(w)) { if (cur) out.push(cur); cur = w; if (eqApart && w === '＝') { out.push(cur); cur = ''; } }
+      else cur = cur ? cur + ' ' + w : w;
+    });
+    if (cur) out.push(cur);
+    return out.map(function (t) { return '<span class="tk">' + esc(t) + '</span>'; }).join(' ');
+  }
   function calcHTML(st, ci) {
     var tiles = ci.ans.split('').map(function (d) {
       return '<button type="button" class="dtile" data-d="' + d + '" aria-label="' + d + ' をスライド">' + d + '</button>';
     }).join('');
-    if (ci.auto) return '<span class="lbl">下ろす数：</span><span class="calcAns">' + tiles + '</span>';
-    var html = '<span class="lbl">いまの計算：</span>' + esc(ci.text) + ' ＝ ';
+    if (ci.auto) return '<span class="lbl">下ろす数</span><span class="calcAns">' + tiles + '</span>';
+    var html = '<span class="lbl">いまの計算</span>' + fmtExpr(ci.text + ' ＝');
     if (S.calc.solved) return html + '<span class="calcAns">' + tiles + '</span>';
     var boxes = '';
     for (var i = 0; i < ci.ans.length; i++) {
@@ -1178,7 +1229,7 @@ if (typeof document !== 'undefined') (function () {
     closeHelp();
     var st = S.plan.steps[S.idx];
     if (!st) return;
-    if (S.calc.solved) { tip('上の答えの数字を、指で緑のマスまでスライドしよう。'); return; }
+    if (S.calc.solved) { tip('右の答えの数字を、指で緑のマスまでスライドしよう。'); return; }
     var ci = calcInfo(st);
     S.calc.entry += String(d);
     if (S.calc.entry.length < ci.ans.length) { update(); return; }
@@ -1762,7 +1813,7 @@ if (typeof document !== 'undefined') (function () {
     // 変えたモードのやり方を1回だけ伝える
     var t = '';
     if (MODE.input === 'slide' && b.input !== 'slide') t += '数字を指でおさえたまま、緑のマスまでスライドしよう。';
-    if (MODE.input === 'calc' && b.input !== 'calc') t += '上で計算して、答えを数字のボタンで入れよう。そのあと、答えの数字を緑のマスまでスライドしよう。';
+    if (MODE.input === 'calc' && b.input !== 'calc') t += '右で計算して、答えを数字のボタンで入れよう。そのあと、答えの数字を緑のマスまでスライドしよう。';
     if (MODE.fade && !b.fade) t += '緑の色は1秒で消えるよ。どこに書くか、よく見ておこう。';
     if (t) tip(t);
   }
@@ -1862,10 +1913,10 @@ if (typeof document !== 'undefined') (function () {
   window.addEventListener('resize', function () { fit(); fitHelp(); });
   // メッセージ欄の行数が変わってボードの高さが変わったときも、マスの大きさを合わせ直す
   if (typeof ResizeObserver !== 'undefined') {
-    var lastH = 0;
+    var lastH = 0, lastW = 0;
     var boardRO = new ResizeObserver(function () {
-      var hh = $('boardWrap').clientHeight;
-      if (Math.abs(hh - lastH) > 2) { lastH = hh; fit(); }
+      var hh = $('boardWrap').clientHeight, ww = $('boardWrap').clientWidth;
+      if (Math.abs(hh - lastH) > 2 || Math.abs(ww - lastW) > 2) { lastH = hh; lastW = ww; fit(); }
     });
     boardRO.observe($('boardWrap'));
   }
